@@ -46,6 +46,12 @@ describe('createSemanticAtlas', () => {
 		expect(atlas.related(ids[0]!, 3).map((h) => h.id)).not.toContain(ids[0]);
 		const r = await atlas.analyze({ notes, links });
 		expect(r.mode).toBe('meaning');
+		// Each point of a projection says which note it is.
+		const p = await atlas.project('pacmap', { dims: 3 });
+		expect([...p.ids].sort()).toEqual([...ids].sort());
+		expect(p.x.length).toBe(p.ids.length);
+		expect(p.z.length).toBe(p.ids.length);
+		expect(atlas.indexedIds().sort()).toEqual([...ids].sort());
 		atlas.dispose();
 	});
 });

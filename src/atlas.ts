@@ -224,13 +224,21 @@ export class SemanticAtlas {
 		return result;
 	}
 
-	/** A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. */
-	async project(method: ProjectionMethod, options: { dims?: 2 | 3; previous?: ReadonlyMap<string, readonly number[]> } = {}): Promise<ProjectionResult> {
+	/** Ids of the indexed notes (sorted), in the order used by `project`. */
+	indexedIds(): string[] {
+		return this.index().noteVectors().ids;
+	}
+
+	/**
+	 * A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. `ids[i]` is
+	 * the note of the point `(x[i], y[i], z[i])`.
+	 */
+	async project(method: ProjectionMethod, options: { dims?: 2 | 3; previous?: ReadonlyMap<string, readonly number[]> } = {}): Promise<ProjectionResult & { ids: string[] }> {
 		const { ids, vectors, dims } = this.index().noteVectors();
 		const client = await this.analysis();
 		const opts: Parameters<AnalysisClient['project']>[1] = { method, seed: 1, dims: options.dims ?? 2 };
 		if (options.previous) opts.previous = options.previous;
-		return (await client.project({ ids, vectors, dims }, opts)).projection;
+		return { ...(await client.project({ ids, vectors, dims }, opts)).projection, ids };
 	}
 
 	/** Structure report: links, folders and tags against the clusters of `result`. */
