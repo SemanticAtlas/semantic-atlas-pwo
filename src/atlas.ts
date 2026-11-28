@@ -50,7 +50,7 @@ export interface AtlasOptions {
 	indexedDB?: IDBFactory;
 	/** Passage settings of the index (a change rebuilds it). */
 	settings?: Partial<SemanticIndexSettings>;
-	/** Model (default granite-r2-q8_0); for tests, a spec of one's own. */
+	/** Model: one of `MODELS` (default granite-r2-q8_0; `MODELS['qwen3-0.6b-q8_0']` is slower, better, computers only), or a spec of one's own for tests. */
 	spec?: ModelSpec;
 }
 
@@ -147,6 +147,7 @@ export class SemanticAtlas {
 				prefix: this.spec.prefix,
 				chunk: chunkSettings(settings),
 				titleWeight: settings.titleWeight,
+				...(this.spec.outputDims !== undefined ? { outputDims: this.spec.outputDims } : {}),
 			},
 			[weights.buffer],
 		);

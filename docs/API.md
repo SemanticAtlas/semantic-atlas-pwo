@@ -64,6 +64,12 @@ const atlas = createSemanticAtlas({
 
 Pinned files (release `granite-r2-q8_0-v1`): weights `granite-r2-q8_0.gguf` 103,565,952 B, SHA-256 `719ab1b32b70af994c03e0761f9be8f6034124ddeec8cfe8ac12f79d131caf29`; tokenizer `granite-r2-tokenizer.json` 25,301,672 B, `4f2842d568e2724370aec203652a42ac783c7937f8347a1a2cc7506d71f1582f`; config `granite-r2-config.json` 1,216 B, `de948b0bdc6f356afad7a84b276d8dd7e7fe10fb9add1bb5e610621c28e41ebc`.
 
+### Choice of model
+
+`spec` picks the model (default `MODELS['granite-r2-q8_0']`). `MODELS['qwen3-0.6b-q8_0']` (Qwen3-Embedding-0.6B, Apache-2.0, `desktopOnly: true`) gives better maps and search across languages (topic purity of the 10 closest notes 0.731 against 0.705, title search across French and English 0.912 against 0.854) but is about 14 times slower (about 50 minutes for 500 notes on one core) and needs about 660 MB of memory: offer it on computers only (`deviceHint()`), as an option the user chooses knowing the cost. Its vectors are cut to 512 dimensions (`outputDims`, passed to the worker). Each folder's index belongs to one model: changing `spec` means `clear()` and indexing again.
+
+Its files are the official ones on Hugging Face at a fixed commit (CORS `*`, ranges, redirect to `*.cdn.hf.co`), not on the model site: use `{ type: 'transport' }` with the URLs of `spec.assets`, or `{ type: 'files' }`. Weights `Qwen3-Embedding-0.6B-Q8_0.gguf` 639,150,592 B, SHA-256 `06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439`; tokenizer `tokenizer.json` 11,423,705 B, `def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a`; config `config.json` 727 B, `b5bf1f51fc45be473a54718cef92448d90a1be001bf9b9a44b8c7f10a19feaa9`.
+
 ## Device
 
 - `supportsSpace()`: WebGL 2 is available.

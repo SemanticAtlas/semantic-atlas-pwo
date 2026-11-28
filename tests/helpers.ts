@@ -63,9 +63,10 @@ export function analysisWorker(): AnalysisWorkerLike {
 }
 
 /** A fake embedding worker: vectors from the letters of the texts (dims 4). */
-export function embedWorker(): WorkerLike & { embedded: string[] } {
+export function embedWorker(): WorkerLike & { embedded: string[]; inits: Record<string, unknown>[] } {
 	const listeners: Listener<WorkerResponse>[] = [];
 	const embedded: string[] = [];
+	const inits: Record<string, unknown>[] = [];
 	const vec = (text: string): Float32Array => {
 		const v = new Float32Array(4);
 		for (const ch of text.toLowerCase()) v[ch.charCodeAt(0) % 4]! += 1;
@@ -77,7 +78,9 @@ export function embedWorker(): WorkerLike & { embedded: string[] } {
 	};
 	return {
 		embedded,
+		inits,
 		postMessage(req: WorkerRequest) {
+			if (req.type === 'init') inits.push(req.config as unknown as Record<string, unknown>);
 			queueMicrotask(() => {
 				if (req.type === 'init') reply({ id: req.id, type: 'ready', dims: 4, maxTokens: 64 });
 				else if (req.type === 'embedQuery') reply({ id: req.id, type: 'query', vector: vec(req.text) });
@@ -94,5 +97,5 @@ export function embedWorker(): WorkerLike & { embedded: string[] } {
 			if (type === 'message') listeners.push(l);
 		},
 		terminate() {},
-	} as unknown as WorkerLike & { embedded: string[] };
+	} as unknown as WorkerLike & { embedded: string[]; inits: Record<string, unknown>[] };
 }

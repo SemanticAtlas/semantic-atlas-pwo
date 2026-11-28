@@ -56,4 +56,15 @@ describe('createSemanticAtlas', () => {
 		expect(atlas.indexedIds().sort()).toEqual([...ids].sort());
 		atlas.dispose();
 	});
+
+	it("passes the model's output dimensions to the embedding worker", async () => {
+		const { spec, files } = tinySpec();
+		const factory = new IDBFactory();
+		const embed = embedWorker();
+		const atlas = createSemanticAtlas({ engineWasm, embedWasm: new Uint8Array(8), folderKey: 'f3', indexedDB: factory, spec: { ...spec, outputDims: 2 }, workers: { analysis: analysisWorker, embed: () => embed } });
+		await atlas.installModel({ type: 'files', files: [{ bytes: files.weights }, { bytes: files.tokenizer }, { bytes: files.config }] });
+		expect(await atlas.loadModel()).toBe(true);
+		expect(embed.inits.at(-1)?.outputDims).toBe(2);
+		atlas.dispose();
+	});
 });

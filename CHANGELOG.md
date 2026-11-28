@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+### Added
+
+- Optional model Qwen3-Embedding-0.6B (`spec: MODELS['qwen3-0.6b-q8_0']`, computers only): better maps and search across languages, about 14 times slower; its output dimensions are passed to the embedding worker. See "Choice of model" in `docs/API.md`.
+
+### Changed
+
+- `@semanticatlas/core` 0.16.0 and `@semanticatlas/engine` 0.7.0 (Qwen3 encoder in `embed.wasm`; ABI unchanged, existing functions unchanged).
+
 ## [0.3.0] - 2026-11-28
 
 ### Changed
@@ -39,7 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Module worker entry files for the analysis, embedding and physics workers.
 - Depends on `@semanticatlas/core` 0.13.1 and `@semanticatlas/engine` 0.6.0.
 
-[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.0...v0.1.1
