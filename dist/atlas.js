@@ -82,6 +82,7 @@ export class SemanticAtlas {
             prefix: this.spec.prefix,
             chunk: chunkSettings(settings),
             titleWeight: settings.titleWeight,
+            ...(this.spec.outputDims !== undefined ? { outputDims: this.spec.outputDims } : {}),
         }, [weights.buffer]);
         this.embedClient = client;
         const store = this.options.indexedDB ? await openIndexStore(this.options.folderKey, this.options.indexedDB) : await openIndexStore(this.options.folderKey);
