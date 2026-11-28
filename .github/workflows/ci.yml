@@ -1,0 +1,31 @@
+name: CI
+
+on:
+    push:
+        branches: ['**']
+    pull_request:
+        branches: ['**']
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        strategy:
+            matrix:
+                node-version: [22.x, 24.x]
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: ${{ matrix.node-version }}
+                  cache: 'npm'
+            # The engine is a git dependency recorded as git+ssh in the lockfile; CI has no SSH key.
+            - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+            - run: npm ci
+            - run: npm run lint
+            - run: npm run typecheck
+            - run: npm test
+            - run: npm run build
+            - name: llms.txt is up to date
+              run: |
+                  npm run docs:llms
+                  git diff --exit-code -- llms.txt llms-full.txt

@@ -1,0 +1,295 @@
+/**
+ * The facade: one object per folder of notes that runs the workers, keeps the model and the
+ * index on the device, and answers search, related notes, analysis (by meaning when the model
+ * is there, by the links otherwise), projections and the structure report. It makes no network
+ * request: WebAssembly modules, model files and workers come from the host.
+ */
+import {
+	AnalysisClient,
+	DEFAULT_MODEL,
+	EmbeddingClient,
+	MODELS,
+	PhysicsClient,
+	SemanticIndex,
+	chunkSettings,
+	createAtlas,
+	deleteAllData,
+	openIndexStore,
+	openModelStore,
+	type AnalysisResult,
+	type AnalysisWorkerLike,
+	type Atlas,
+	type EdgeInput,
+	type IndexHit,
+	type ModelSpec,
+	type ModelStore,
+	type NoteInput,
+	type PhysicsWorkerLike,
+	type PreviousAnalysis,
+	type ProjectionMethod,
+	type ProjectionResult,
+	type SemanticIndexSettings,
+	type StructureReport,
+	type WorkerLike,
+} from '@semanticatlas/core';
+import { installModel, storedModel, type ModelSource, type Progress } from './model.js';
+
+/** WebAssembly bytes or module, or a function of the host that gives them (on first use). */
+export type WasmSource = BufferSource | WebAssembly.Module | (() => Promise<BufferSource | WebAssembly.Module>);
+
+export interface AtlasOptions {
+	/** @semanticatlas/engine's engine.wasm (analysis, projections, physics, link graph). */
+	engineWasm: WasmSource;
+	/** @semanticatlas/engine's embed.wasm (needed only with the model). */
+	embedWasm?: WasmSource;
+	/** Names this folder of notes in the device's storage (several folders, several indexes). */
+	folderKey: string;
+	/** Worker factories; by default the module workers shipped next to this file. */
+	workers?: { analysis?: () => Worker | AnalysisWorkerLike; embed?: () => Worker | WorkerLike; physics?: () => Worker | PhysicsWorkerLike };
+	/** IndexedDB to use (default the global one). */
+	indexedDB?: IDBFactory;
+	/** Passage settings of the index (a change rebuilds it). */
+	settings?: Partial<SemanticIndexSettings>;
+	/** Model (default granite-r2-q8_0); for tests, a spec of one's own. */
+	spec?: ModelSpec;
+}
+
+/** What the analysis needs of each note besides its vector. */
+export interface AnalysisNote {
+	id: string;
+	title: string;
+	headings?: string[];
+	tags?: string[];
+	/** Start of the text, for names (optional). */
+	text?: string;
+}
+
+export interface AnalyzeInput {
+	notes: readonly AnalysisNote[];
+	links: EdgeInput[];
+}
+
+// Written out in full: bundlers (Vite, Rollup, esbuild) only recognise literal worker URLs.
+const defaultWorkers = {
+	analysis: (): Worker => new Worker(new URL('./workers/analysis.worker.js', import.meta.url), { type: 'module' }),
+	embed: (): Worker => new Worker(new URL('./workers/embed.worker.js', import.meta.url), { type: 'module' }),
+	physics: (): Worker => new Worker(new URL('./workers/physics.worker.js', import.meta.url), { type: 'module' }),
+};
+
+function bytesOf(source: WasmSource): Promise<BufferSource | WebAssembly.Module> {
+	if (source instanceof WebAssembly.Module || source instanceof ArrayBuffer || ArrayBuffer.isView(source)) return Promise.resolve(source);
+	return source();
+}
+
+export class SemanticAtlas {
+	readonly spec: ModelSpec;
+	private relationsAtlas: Promise<Atlas> | null = null;
+	private analysisClient: AnalysisClient | null = null;
+	private embedClient: EmbeddingClient | null = null;
+	private semantic: SemanticIndex | null = null;
+	private models: ModelStore | null = null;
+
+	constructor(private readonly options: AtlasOptions) {
+		this.spec = options.spec ?? MODELS[DEFAULT_MODEL];
+	}
+
+	/** The engine for `<sa-relations>` (`element.atlas = await atlas.relations()`). */
+	relations(): Promise<Atlas> {
+		this.relationsAtlas ??= bytesOf(this.options.engineWasm).then((w) => createAtlas(w instanceof WebAssembly.Module ? w : copy(w)));
+		return this.relationsAtlas;
+	}
+
+	private async analysis(): Promise<AnalysisClient> {
+		if (this.analysisClient) return this.analysisClient;
+		const worker = (this.options.workers?.analysis ?? defaultWorkers.analysis)();
+		const client = new AnalysisClient(worker);
+		const wasm = await bytesOf(this.options.engineWasm);
+		if (wasm instanceof WebAssembly.Module) throw new Error('The analysis worker needs the bytes of engine.wasm, not a compiled module');
+		await client.init(copy(wasm));
+		this.analysisClient = client;
+		return client;
+	}
+
+	private async modelStore(): Promise<ModelStore> {
+		this.models ??= await openModelStore(this.options.indexedDB);
+		return this.models;
+	}
+
+	// ---- model ---------------------------------------------------------------------------------
+
+	/** The model's files are on the device. */
+	async modelInstalled(): Promise<boolean> {
+		return (await storedModel(this.spec, await this.modelStore())) !== null;
+	}
+
+	/** Gets, checks (SHA-256) and keeps the model's files. Call it only after the user agreed. */
+	async installModel(source: ModelSource, onProgress?: Progress): Promise<void> {
+		await installModel(this.spec, await this.modelStore(), source, onProgress);
+	}
+
+	/** Starts the embedding worker with the stored model and opens the index; false without the model. */
+	async loadModel(): Promise<boolean> {
+		if (this.semantic) return true;
+		const files = await storedModel(this.spec, await this.modelStore());
+		if (!files) return false;
+		if (!this.options.embedWasm) throw new Error('embedWasm is needed to use the model');
+		const embedWasm = await bytesOf(this.options.embedWasm);
+		if (embedWasm instanceof WebAssembly.Module) throw new Error('The embedding worker needs the bytes of embed.wasm');
+		const worker = (this.options.workers?.embed ?? defaultWorkers.embed)();
+		const client = new EmbeddingClient(worker);
+		const settings = { titleWeight: 0.2, maxChunkTokens: 256, overlapTokens: 32, minTokens: 8, includeCode: false, ...this.options.settings };
+		const weights = files.weights;
+		await client.init(
+			{
+				embedWasm: copy(embedWasm),
+				weights,
+				tokenizerJson: new TextDecoder().decode(files.tokenizer),
+				prefix: this.spec.prefix,
+				chunk: chunkSettings(settings),
+				titleWeight: settings.titleWeight,
+			},
+			[weights.buffer],
+		);
+		this.embedClient = client;
+		const store = this.options.indexedDB ? await openIndexStore(this.options.folderKey, this.options.indexedDB) : await openIndexStore(this.options.folderKey);
+		this.semantic = await SemanticIndex.open({ embedder: client, store, spec: this.spec, settings });
+		return true;
+	}
+
+	/** Deletes this folder's index, and the model too when `model` is true. */
+	async clear(model = false): Promise<void> {
+		this.semantic?.close();
+		this.semantic = null;
+		this.embedClient?.terminate();
+		this.embedClient = null;
+		this.models?.close();
+		this.models = null;
+		await deleteAllData(this.options.folderKey, this.options.indexedDB ?? indexedDB, { models: model });
+	}
+
+	// ---- index ---------------------------------------------------------------------------------
+
+	/** True once the model is loaded: search, related notes and the analysis by meaning work. */
+	get indexReady(): boolean {
+		return this.semantic !== null;
+	}
+
+	private index(): SemanticIndex {
+		if (!this.semantic) throw new Error('The model is not loaded (installModel, then loadModel)');
+		return this.semantic;
+	}
+
+	/** Embeds new and changed notes (only those). */
+	async update(notes: readonly NoteInput[], options: { onProgress?: Progress; signal?: AbortSignal } = {}): Promise<{ embedded: number; unchanged: number }> {
+		return this.index().update(notes, options);
+	}
+
+	async remove(ids: readonly string[]): Promise<void> {
+		await this.index().remove(ids);
+	}
+
+	async search(query: string, k = 20): Promise<IndexHit[]> {
+		return this.index().search(query, k);
+	}
+
+	related(id: string, k = 10): IndexHit[] {
+		return this.index().related(id, k);
+	}
+
+	// ---- analysis ------------------------------------------------------------------------------
+
+	/**
+	 * Clusters, names, roles, map, suggested links: by meaning when the model is loaded and at
+	 * least 10 notes are indexed, by the links otherwise (`result.mode`).
+	 */
+	async analyze(input: AnalyzeInput, previous?: PreviousAnalysis, options: { resolution?: number } = {}): Promise<AnalysisResult> {
+		const client = await this.analysis();
+		const byId = new Map(input.notes.map((n) => [n.id, n]));
+		const doc = (id: string): { title: string; headings: string[]; tags: string[]; text?: string } => {
+			const n = byId.get(id);
+			const d = { title: n?.title ?? id, headings: n?.headings ?? [], tags: n?.tags ?? [] };
+			return n?.text === undefined ? d : { ...d, text: n.text };
+		};
+		if (this.semantic && this.semantic.size >= 10) {
+			const { ids, vectors, dims } = this.semantic.noteVectors();
+			const { result } = await client.analyze(
+				{ ids, vectors, dims, docs: ids.map(doc), links: input.links, tags: ids.map((id) => byId.get(id)?.tags ?? []) },
+				options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution },
+				previous,
+			);
+			return result;
+		}
+		const ids = input.notes.map((n) => n.id);
+		const { result } = await client.analyzeLinks({ ids, docs: ids.map(doc), links: input.links }, options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution }, previous);
+		return result;
+	}
+
+	/** A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. */
+	async project(method: ProjectionMethod, options: { dims?: 2 | 3; previous?: ReadonlyMap<string, readonly number[]> } = {}): Promise<ProjectionResult> {
+		const { ids, vectors, dims } = this.index().noteVectors();
+		const client = await this.analysis();
+		const opts: Parameters<AnalysisClient['project']>[1] = { method, seed: 1, dims: options.dims ?? 2 };
+		if (options.previous) opts.previous = options.previous;
+		return (await client.project({ ids, vectors, dims }, opts)).projection;
+	}
+
+	/** Structure report: links, folders and tags against the clusters of `result`. */
+	async structure(result: AnalysisResult, input: { links: EdgeInput[]; folders: Record<string, string>; tags: Record<string, string | null> }): Promise<StructureReport> {
+		const ids = [...result.notes.keys()];
+		const index = new Map(ids.map((id, i) => [id, i]));
+		const links: [number, number][] = [];
+		for (const e of input.links) {
+			if (e.kind === 'unresolved') continue;
+			const a = index.get(e.from);
+			const b = index.get(e.to);
+			if (a !== undefined && b !== undefined && a !== b) links.push([a, b]);
+		}
+		const client = await this.analysis();
+		const { report } = await client.structure(
+			{
+				ids,
+				semantic: ids.map((id) => result.notes.get(id)!.cluster),
+				links,
+				folders: ids.map((id) => input.folders[id] ?? ''),
+				tags: ids.map((id) => input.tags[id] ?? null),
+				knn: { k: result.knn.k, neighbours: result.knn.neighbours },
+			},
+			{ seed: 1 },
+		);
+		return report;
+	}
+
+	/** A physics simulation client (its own worker); dispose it with `terminate()`. */
+	async physics(): Promise<PhysicsClient> {
+		const worker = (this.options.workers?.physics ?? defaultWorkers.physics)();
+		const client = new PhysicsClient(worker);
+		const wasm = await bytesOf(this.options.engineWasm);
+		if (wasm instanceof WebAssembly.Module) throw new Error('The physics worker needs the bytes of engine.wasm');
+		await client.init(copy(wasm));
+		return client;
+	}
+
+	/** Stops the workers and closes the storage. */
+	dispose(): void {
+		this.analysisClient?.terminate();
+		this.analysisClient = null;
+		this.embedClient?.terminate();
+		this.embedClient = null;
+		this.semantic?.close();
+		this.semantic = null;
+		this.models?.close();
+		this.models = null;
+	}
+}
+
+/** A copy, so that the host's bytes are never transferred away. */
+function copy(source: BufferSource): Uint8Array<ArrayBuffer> {
+	const view = source instanceof ArrayBuffer ? new Uint8Array(source) : new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+	const out = new Uint8Array(new ArrayBuffer(view.byteLength));
+	out.set(view);
+	return out;
+}
+
+export function createSemanticAtlas(options: AtlasOptions): SemanticAtlas {
+	return new SemanticAtlas(options);
+}

@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { define } from '../src/define';
+import { deviceHint, supportsSpace } from '../src/device';
+import type { MapElement } from '../src/elements/map';
+import type { ExplorerElement } from '../src/elements/explorer';
+import type { SpaceElement } from '../src/elements/space';
+
+define();
+
+afterEach(() => {
+	document.body.replaceChildren();
+});
+
+const opened = (el: HTMLElement): string[] => {
+	const ids: string[] = [];
+	el.addEventListener('sa-open', (e) => ids.push((e as CustomEvent<{ id: string }>).detail.id));
+	return ids;
+};
+
+describe('elements', () => {
+	it('defines the four elements once, with a prefix of the host', () => {
+		for (const name of ['sa-relations', 'sa-map', 'sa-explorer', 'sa-space']) expect(customElements.get(name)).toBeDefined();
+		define();
+		define({ prefix: 'atlas' });
+		expect(customElements.get('atlas-map')).toBeDefined();
+	});
+
+	it('<sa-map> lists the notes by cluster and opens one with sa-open', () => {
+		const el = document.createElement('sa-map') as MapElement;
+		el.labels = { table: 'Notes by group' };
+		document.body.append(el);
+		el.data = { groups: [{ id: 1, name: 'Jazz' }], points: [{ id: 'a.md', label: 'Bebop', group: 1, x: 0, y: 0, size: 1 }] };
+		const ids = opened(document.body);
+		const button = el.shadowRoot!.querySelector<HTMLButtonElement>('.sa-map-table button')!;
+		expect(button.textContent).toBe('Bebop');
+		button.click();
+		expect(ids).toEqual(['a.md']);
+	});
+
+	it('<sa-explorer> tells the host what is selected, from the keyboard', () => {
+		const el = document.createElement('sa-explorer') as ExplorerElement;
+		document.body.append(el);
+		el.data = { nodes: [{ id: 'a.md', label: 'A', x: 0, y: 0, colour: '#000000', size: 1 }], edges: [], legend: { type: 'categories', entries: [] } };
+		const selected: (string | null)[] = [];
+		document.body.addEventListener('sa-select', (e) => selected.push((e as CustomEvent<{ id: string | null }>).detail.id));
+		el.shadowRoot!.querySelector('canvas')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' }));
+		expect(selected).toEqual(['a.md']);
+	});
+
+	it('<sa-space> shows an accessible list of the notes without WebGL 2', () => {
+		const el = document.createElement('sa-space') as SpaceElement;
+		el.labels = { fallbackList: 'Notes', otherNotes: 'Other notes', noWebgl: 'No 3D here' };
+		document.body.append(el);
+		el.data = { nodes: [{ id: 'a.md', label: 'A', x: 0, y: 0, z: 0, colour: '#ff0000', size: 1 }, { id: 'b.md', label: 'B', x: 1, y: 1, z: 1, colour: '#00ff00', size: 1 }], edges: [], areas: [{ name: 'Group', members: [0] }] };
+		expect(el.supported).toBe(false);
+		const nav = el.shadowRoot!.querySelector('.sa-space-fallback')!;
+		expect(nav.getAttribute('aria-label')).toBe('Notes');
+		expect([...nav.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Group', 'Other notes']);
+		const ids = opened(document.body);
+		nav.querySelectorAll('button')[1]!.click();
+		expect(ids).toEqual(['b.md']);
+	});
+
+	it('cleans up when removed', () => {
+		const el = document.createElement('sa-map') as MapElement;
+		document.body.append(el);
+		el.data = { groups: [], points: [] };
+		el.remove();
+		expect(el.shadowRoot!.childElementCount).toBe(0);
+	});
+});
+
+describe('device', () => {
+	it('reports 3D support and a hint for phones', () => {
+		expect(supportsSpace()).toBe(false);
+		const hint = deviceHint();
+		expect(typeof hint.phone).toBe('boolean');
+		expect(typeof hint.lowMemory).toBe('boolean');
+	});
+});

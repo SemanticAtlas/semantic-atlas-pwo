@@ -1,0 +1,24 @@
+# gitallow: ignore everything, then allow explicitly what belongs to the repository.
+*
+!*/
+
+!/.gitignore
+!/.editorconfig
+!/README.md
+!/CHANGELOG.md
+!/LICENSE
+!/llms.txt
+!/llms-full.txt
+!/justfile
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/tsconfig.build.json
+!/eslint.config.mjs
+!/vitest.config.ts
+
+!/src/**
+!/tests/**
+!/scripts/**
+!/docs/**
+!/.github/**
