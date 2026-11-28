@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-28
+
+### Added
+
+- View state on every element: `getViewState()`, `setViewState(state, { animate })`, `centerOn(id, { animate, zoom })`, event `sa-viewchange`, `reducedMotion` on `<sa-map>`, `<sa-explorer>` and `<sa-space>`; a state given before the data is applied when it arrives. See "View state and guided tours" in `docs/API.md`.
+- Groups in `<sa-relations>` (`nodes[i].group`, `groups`): colours of `<sa-map>`, Group column, `groupColour(group)`.
+- Facade: `scoreAxes(axes, { ids })` and `scoreText(text, { ids })`, centiles among all the notes of the folder; `AxisError`.
+- Facade option `threads` (with `embed-mt.wasm`): kernel threads for embedding, same vectors.
+- Exports: `ViewStateError`, `AxisError` and the types `ViewState`, `ViewKind`, `Camera2DState`, `Camera3DState`, `RestoreOptions`, `CenterOptions`, `AxisInput`, `AxisScores`, `NoteAxes`.
+
+### Changed
+
+- `@semanticatlas/core` 0.17.0 and `@semanticatlas/engine` 0.8.0 (new `embed-mt.wasm`; `engine.wasm` unchanged, `embed.wasm` rebuilt with the same functions).
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
@@ -49,7 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Module worker entry files for the analysis, embedding and physics workers.
 - Depends on `@semanticatlas/core` 0.13.1 and `@semanticatlas/engine` 0.6.0.
 
-[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.1...v0.2.0

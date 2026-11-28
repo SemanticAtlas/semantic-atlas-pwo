@@ -1,8 +1,9 @@
 /**
  * <sa-space>: the notes in 3D (the core's SpaceView, WebGL 2). Without WebGL 2, an accessible
- * list of the notes, by area, replaces it. `sa-open` (detail `{ id }`) and `sa-select`.
+ * list of the notes, by area, replaces it. `sa-open` (detail `{ id }`), `sa-select` and
+ * `sa-viewchange` (detail: the `ViewState`) after the user moved or selected.
  */
-import { SPACE_CSS, SpaceView } from '@semanticatlas/core';
+import { SPACE_CSS, SpaceView, checkViewState } from '@semanticatlas/core';
 import { adoptStyles, emit, host } from './base.js';
 const FALLBACK_CSS = `
 .sa-space-fallback { overflow: auto; max-height: 100%; }
@@ -18,6 +19,28 @@ export function defineSpaceElement(registry, name = 'sa-space', Base = HTMLEleme
         dataValue = { nodes: [], edges: [] };
         view = null;
         fallback = null;
+        reducedMotion = undefined;
+        pendingState = null;
+        getViewState() {
+            return this.view?.getViewState() ?? null;
+        }
+        setViewState(state, options = {}) {
+            checkViewState(state, 'space', 3);
+            if (this.view)
+                this.view.setViewState(state, options);
+            else
+                this.pendingState = { state, options };
+        }
+        centerOn(id, options = {}) {
+            return this.view?.centerOn(id, options) ?? false;
+        }
+        /** Applies a state given before the view and its data existed. */
+        applyPending() {
+            if (!this.view || !this.pendingState || this.dataValue.nodes.length === 0)
+                return;
+            this.view.setViewState(this.pendingState.state, this.pendingState.options);
+            this.pendingState = null;
+        }
         get supported() {
             return this.view?.supported() ?? false;
         }
@@ -28,6 +51,7 @@ export function defineSpaceElement(registry, name = 'sa-space', Base = HTMLEleme
             this.dataValue = value;
             if (this.view) {
                 this.view.setData(value);
+                this.applyPending();
                 if (this.fallback)
                     this.renderFallback();
             }
@@ -68,8 +92,13 @@ export function defineSpaceElement(registry, name = 'sa-space', Base = HTMLEleme
                 onSelect: (id) => {
                     emit(this, 'sa-select', { id });
                 },
+                ...(this.reducedMotion !== undefined ? { reducedMotion: this.reducedMotion } : {}),
+                onViewChange: (state) => {
+                    emit(this, 'sa-viewchange', state);
+                },
             });
             this.view.setData(this.dataValue);
+            this.applyPending();
             if (!this.view.supported()) {
                 this.fallback = shadow.ownerDocument.createElement('nav');
                 this.fallback.className = 'sa-space-fallback';

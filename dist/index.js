@@ -8,5 +8,5 @@ export { define } from './define.js';
 export { createSemanticAtlas, SemanticAtlas } from './atlas.js';
 export { installModel, storedModel } from './model.js';
 export { supportsSpace, deviceHint } from './device.js';
-export { MAP_CSS, EXPLORER_CSS, SPACE_CSS, RELATIONS_CSS, MODELS, DEFAULT_MODEL, categoricalColours, numericColours, sizes, colourOf, driftStep, pairKey, } from '@semanticatlas/core';
+export { MAP_CSS, EXPLORER_CSS, SPACE_CSS, RELATIONS_CSS, MODELS, DEFAULT_MODEL, categoricalColours, numericColours, sizes, colourOf, ViewStateError, AxisError, driftStep, pairKey, } from '@semanticatlas/core';
 //# sourceMappingURL=index.js.map

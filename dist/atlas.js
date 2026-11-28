@@ -83,6 +83,7 @@ export class SemanticAtlas {
             chunk: chunkSettings(settings),
             titleWeight: settings.titleWeight,
             ...(this.spec.outputDims !== undefined ? { outputDims: this.spec.outputDims } : {}),
+            ...(this.options.threads && this.options.threads.helpers > 0 ? { threads: { helpers: this.options.threads.helpers, workerType: this.options.threads.workerType ?? 'module' } } : {}),
         }, [weights.buffer]);
         this.embedClient = client;
         const store = this.options.indexedDB ? await openIndexStore(this.options.folderKey, this.options.indexedDB) : await openIndexStore(this.options.folderKey);
@@ -118,6 +119,18 @@ export class SemanticAtlas {
     }
     async search(query, k = 20) {
         return this.index().search(query, k);
+    }
+    /**
+     * Cosine of every note with each axis (a free text, example notes, or both), the nearest
+     * axis, and centiles among all the notes of this folder even when `ids` asks for some.
+     * `missing`: asked notes without a vector. Throws `AxisError` for an unusable axis.
+     */
+    async scoreAxes(axes, options = {}) {
+        return this.index().scoreAxes(axes, options);
+    }
+    /** Notes ranked by their cosine with a free text, with centiles among all the notes of this folder. */
+    async scoreText(text, options = {}) {
+        return this.index().scoreText(text, options);
     }
     /** Closest notes, with their best passage and their centile among random pairs (`minCentile` leaves out the weaker ones). */
     related(id, k = 10, options = {}) {

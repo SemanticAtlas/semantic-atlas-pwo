@@ -8,6 +8,7 @@
 |---|---|---|
 | `sa-open` | `{ id, ghost? }` | every element: a note is opened (click, double-click, Enter) |
 | `sa-select` | `{ id }` (`null` when cleared) | explorer, space |
+| `sa-viewchange` | the `ViewState` | every element, about 300 ms after the user moved the camera or selected, and after `centerOn` (not after `setViewState`) |
 
 Suggested links (`Suggestion` from the analysis) are drawn by the explorer as dashed links; the host shows them with their reasons and inserts a link when the user asks (the component never changes a note).
 
@@ -15,6 +16,17 @@ Suggested links (`Suggestion` from the analysis) are drawn by the explorer as da
 - **`<sa-map>`**: `data` (`{ points: { id, label, group, x, y, size }[], groups: { id, name, stability }[] }`), `labels`, `filter`. Colour by cluster (colour-blind-safe palette), names at the centres, legend (isolate a cluster), accessible table.
 - **`<sa-explorer>`**: `data` (`{ nodes: { id, label, x, y, colour, size }[], edges: { a, b, kind }[], legend, areas? }`), `labels`, `edgeKinds`, `filter`; `setPositions(x, y)` (animated), `setLivePositions(x, y)` (physics frames), `select(id)`, `setPath(ids)`, `fitAll()`. Colours and sizes come from the host: `categoricalColours`, `numericColours` (viridis by rank, missing values grey) and `sizes` are exported for that.
 - **`<sa-space>`**: `data` (`{ nodes: { id, label, x, y, z, colour, size }[], edges, areas? }`), `labels` (plus `fallbackList`, `otherNotes`), `supported`, `setLivePositions(x, y, z)`, `select(id)`, `fitAll()`. Without WebGL 2, an accessible list of the notes by area replaces the drawing; `supportsSpace()` tells it beforehand, so the host may show the explorer instead.
+
+### View state and guided tours (every element)
+
+- `getViewState(): ViewState | null`: the state now, synchronously (read it in an `sa-open` handler, before `sa-viewchange`); `null` before the first render.
+- `setViewState(state, { animate? })`: filters first (`<sa-relations>`: `focus` and `depth`, an unknown focus shows every note; `<sa-map>`: `group`, the cluster shown alone), then the selection (an unknown or hidden note selects nothing), then the **camera as given** (restoring a selection never moves it). No animation by default. Given before the element has its data, the state is applied when the data arrives. A state of another `kind` or `version` throws `ViewStateError`: catch it and call `fitAll()`.
+- `centerOn(id, { animate?, zoom? })`: selects a note that is shown and centres it; `false`, with nothing changed, when it is not shown (filtered out, outside the `<sa-relations>` focus and depth, in another isolated cluster, unknown). `<sa-relations>` keeps its focus and depth: widen them yourself (`focusNote`, `depth`) and call it again. `zoom` is relative to the view of every note shown (1); without it the zoom is kept. Animated by default, never with reduced motion (`reducedMotion` property, default the user's `prefers-reduced-motion`).
+- Shape: `{ version: 1, kind: 'relations' | 'map' | 'explorer' | 'space', camera, selected, focus?, depth?, group?, path? }`. 2D camera `{ x, y, scale, width, height }` (world centre, pixels per unit, and the view size it was taken in: restored in another size, the same area stays visible); space `{ target: [x, y, z], distance, yaw, pitch }`. Not in the state: data, the text filter, encodings and live positions (the host has them).
+
+### Groups in `<sa-relations>`
+
+`data.nodes[i].group` (a cluster id) and `data.groups` (`{ id, name }[]`) colour the notes like `<sa-map>`, add a **Group** column to the table of links (with a `group` label) and the group name to a note's tooltip. The exact colour of a group, for a legend: `colourOf(group)` (exported) or the element's `groupColour(group)`; it does not depend on the theme (18 colour-blind-safe colours, repeated beyond).
 
 Styles: each element adopts its stylesheet in its shadow root (constructable stylesheet when available); theme with the `--sa-*` custom properties (`--sa-node`, `--sa-accent`, `--sa-edge`, `--sa-text`, `--sa-background`, `--sa-font`). `MAP_CSS`, `EXPLORER_CSS`, `SPACE_CSS` and `RELATIONS_CSS` are exported too.
 
@@ -27,6 +39,7 @@ const atlas = createSemanticAtlas({
 	folderKey,               // names this folder's index on the device
 	workers?: { analysis?, embed?, physics? },   // factories; default: the module workers of this package
 	indexedDB?, settings?, spec?,
+	threads?: { helpers, workerType? },          // with embed-mt.wasm as embedWasm: kernel threads
 });
 ```
 
@@ -39,6 +52,8 @@ const atlas = createSemanticAtlas({
 | `update(notes, { onProgress, signal })` | embeds new and changed notes only (content hash) |
 | `remove(ids)` | forgets deleted notes |
 | `search(query, k)` | hybrid search (passages and notes by meaning, words by BM25) |
+| `scoreAxes(axes, { ids? })` | each axis `{ id, text?, examples? }` (a free text, example notes, or both): per note the cosine with each axis (`scores`, in the order of `axes`), its `centiles`, the `nearest` axis, `relevance` and `relevanceCentile`; `countByAxis` over the notes returned; `missing` (asked notes without a vector), `axes[k].missingExamples`. Centiles are among **all the notes of the folder**, even when `ids` asks for some, so a filtered matrix keeps its colours. `AxisError` (`axis`) for an axis without any vector or an id given twice. Needs the model |
+| `scoreText(text, { ids? })` | `{ hits: { id, score, centile }[], missing }`, ranked by cosine with the text; centiles among all the notes of the folder. Needs the model |
 | `related(id, k, { minCentile })` | closest notes, with their best passage and their `centile` among random pairs of notes (below about 90, hardly related); `minCentile` leaves out the weaker ones |
 | `analyze({ notes, links }, previous?)` | clusters, names, roles, map, suggested links: by meaning with the model (`mode: 'meaning'`), by the links otherwise (`mode: 'links'`) |
 | `project(method, { dims, previous })` | t-SNE, UMAP or PaCMAP (2D or 3D) with its measured quality; `ids[i]` is the note of the point `(x[i], y[i], z[i])` |
@@ -69,6 +84,10 @@ Pinned files (release `granite-r2-q8_0-v1`): weights `granite-r2-q8_0.gguf` 103,
 `spec` picks the model (default `MODELS['granite-r2-q8_0']`). `MODELS['qwen3-0.6b-q8_0']` (Qwen3-Embedding-0.6B, Apache-2.0, `desktopOnly: true`) gives better maps and search across languages (topic purity of the 10 closest notes 0.731 against 0.705, title search across French and English 0.912 against 0.854) but is about 14 times slower (about 50 minutes for 500 notes on one core) and needs about 660 MB of memory: offer it on computers only (`deviceHint()`), as an option the user chooses knowing the cost. Its vectors are cut to 512 dimensions (`outputDims`, passed to the worker). Each folder's index belongs to one model: changing `spec` means `clear()` and indexing again.
 
 Its files are the official ones on Hugging Face at a fixed commit (CORS `*`, ranges, redirect to `*.cdn.hf.co`), not on the model site: use `{ type: 'transport' }` with the URLs of `spec.assets`, or `{ type: 'files' }`. Weights `Qwen3-Embedding-0.6B-Q8_0.gguf` 639,150,592 B, SHA-256 `06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439`; tokenizer `tokenizer.json` 11,423,705 B, `def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a`; config `config.json` 727 B, `b5bf1f51fc45be473a54718cef92448d90a1be001bf9b9a44b8c7f10a19feaa9`.
+
+### Kernel threads
+
+With `@semanticatlas/engine/embed-mt.wasm` as `embedWasm` and `threads: { helpers }`, embedding runs on `helpers + 1` threads: Qwen3-Embedding-0.6B about 3.3 times faster with 4 threads, the vectors the same bits. It needs `SharedArrayBuffer` (a cross-origin isolated page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`) and module workers that can start workers; the embedding worker starts copies of itself (`workerType`, 'module' by default). Without them, use `embed.wasm` and no `threads`.
 
 ## Device
 
