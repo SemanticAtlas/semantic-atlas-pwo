@@ -192,8 +192,9 @@ export class SemanticAtlas {
 		return this.index().search(query, k);
 	}
 
-	related(id: string, k = 10): IndexHit[] {
-		return this.index().related(id, k);
+	/** Closest notes, with their best passage and their centile among random pairs (`minCentile` leaves out the weaker ones). */
+	related(id: string, k = 10, options: { minCentile?: number } = {}): IndexHit[] {
+		return this.index().related(id, k, options);
 	}
 
 	// ---- analysis ------------------------------------------------------------------------------

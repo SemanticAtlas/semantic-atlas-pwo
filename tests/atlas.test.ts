@@ -44,6 +44,8 @@ describe('createSemanticAtlas', () => {
 		expect(await atlas.update(texts)).toEqual({ embedded: 0, unchanged: 24 });
 		expect((await atlas.search('bread', 3)).length).toBeGreaterThan(0);
 		expect(atlas.related(ids[0]!, 3).map((h) => h.id)).not.toContain(ids[0]);
+		expect(atlas.related(ids[0]!, 3)[0]!.centile).toBeGreaterThanOrEqual(0);
+		expect(atlas.related(ids[0]!, 3, { minCentile: 101 })).toEqual([]);
 		const r = await atlas.analyze({ notes, links });
 		expect(r.mode).toBe('meaning');
 		// Each point of a projection says which note it is.
