@@ -26,7 +26,7 @@ See [docs/API.md](docs/API.md) for the elements, the facade, the model installat
 ## Installation
 
 ```json
-"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.2.0"
+"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.3.0"
 ```
 
 ## Development

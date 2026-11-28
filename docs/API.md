@@ -48,6 +48,8 @@ const atlas = createSemanticAtlas({
 | `clear(model?)` | deletes this folder's index (and the model) |
 | `dispose()` | stops the workers |
 
+**Languages.** Vectors are centred by language (French or English, guessed from each note's common words) before related notes, search, analysis and projections, so that a note and its translation, or two notes on one topic in two languages, come close; queries are centred the same way.
+
 **Short notes.** With very short notes (a title and a sentence) or few notes, the closest note may be off topic: the model has little to go on and something is always "closest". Show or filter by `centile` (e.g. `minCentile: 90`) rather than by the raw score, whose scale depends on the model.
 
 `previous` (identifiers, names and positions of the last analysis) keeps the clusters and the map stable: keep `result.notes` and `result.clusters` between runs.

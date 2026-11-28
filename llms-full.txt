@@ -28,7 +28,7 @@ See [docs/API.md](docs/API.md) for the elements, the facade, the model installat
 ## Installation
 
 ```json
-"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.2.0"
+"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.3.0"
 ```
 
 ## Development
@@ -50,6 +50,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-11-28
+
+### Changed
+
+- `@semanticatlas/core` 0.15.0: vectors are centred by language (French or English, guessed from common words) before related notes, search, analysis and projections, so that they follow topics across languages; stored vectors are unchanged, nothing is embedded again.
 
 ## [0.2.0] - 2026-11-28
 
@@ -77,7 +83,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Module worker entry files for the analysis, embedding and physics workers.
 - Depends on `@semanticatlas/core` 0.13.1 and `@semanticatlas/engine` 0.6.0.
 
-[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/releases/tag/v0.1.0
@@ -134,6 +141,8 @@ const atlas = createSemanticAtlas({
 | `physics()` | a physics client (free physics, its own worker) |
 | `clear(model?)` | deletes this folder's index (and the model) |
 | `dispose()` | stops the workers |
+
+**Languages.** Vectors are centred by language (French or English, guessed from each note's common words) before related notes, search, analysis and projections, so that a note and its translation, or two notes on one topic in two languages, come close; queries are centred the same way.
 
 **Short notes.** With very short notes (a title and a sentence) or few notes, the closest note may be off topic: the model has little to go on and something is always "closest". Show or filter by `centile` (e.g. `minCentile: 90`) rather than by the raw score, whose scale depends on the model.
 
