@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+### Changed
+
+- `@semanticatlas/core` 0.15.0: vectors are centred by language (French or English, guessed from common words) before related notes, search, analysis and projections, so that they follow topics across languages; stored vectors are unchanged, nothing is embedded again.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
@@ -33,7 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Module worker entry files for the analysis, embedding and physics workers.
 - Depends on `@semanticatlas/core` 0.13.1 and `@semanticatlas/engine` 0.6.0.
 
-[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/releases/tag/v0.1.0
