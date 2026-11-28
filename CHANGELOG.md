@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-28
+
+### Added
+
+- `define()`: the custom elements `<sa-relations>`, `<sa-map>`, `<sa-explorer>` and `<sa-space>` (accessible list without WebGL 2), with `sa-open` and `sa-select` events, labels and data as properties, stylesheets adopted in the shadow root.
+- `createSemanticAtlas`: model installation from picked files, the model site's parts (manifest, SHA-256 of each part and of the whole file) or a range transport; loading of the model in the embedding worker; incremental index, hybrid search, related notes; analysis by meaning or by the links; projections; structure report; physics client; clearing.
+- `supportsSpace()` and `deviceHint()`.
+- Module worker entry files for the analysis, embedding and physics workers.
+- Depends on `@semanticatlas/core` 0.13.1 and `@semanticatlas/engine` 0.6.0.
+
+[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/releases/tag/v0.1.0

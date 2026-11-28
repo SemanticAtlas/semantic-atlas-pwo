@@ -1,0 +1,50 @@
+{
+	"name": "@semanticatlas/pwo",
+	"version": "0.1.0",
+	"description": "Semantic Atlas web component for progressive-web-office: custom elements for the link graph, the map, the explorer and the 3D space, and a facade over the analysis worker. No network of its own.",
+	"type": "module",
+	"license": "MIT",
+	"author": "Sébastien Celles (https://github.com/s-celles)",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/SemanticAtlas/semantic-atlas-pwo.git"
+	},
+	"engines": {
+		"node": ">=22.12"
+	},
+	"sideEffects": [
+		"./dist/workers/*.js"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./workers/analysis.worker.js": {
+			"types": "./dist/workers/analysis.worker.d.ts",
+			"default": "./dist/workers/analysis.worker.js"
+		},
+		"./workers/embed.worker.js": {
+			"types": "./dist/workers/embed.worker.d.ts",
+			"default": "./dist/workers/embed.worker.js"
+		},
+		"./workers/physics.worker.js": {
+			"types": "./dist/workers/physics.worker.d.ts",
+			"default": "./dist/workers/physics.worker.js"
+		}
+	},
+	"files": [
+		"dist",
+		"docs"
+	],
+	"keywords": [
+		"web-components",
+		"knowledge-graph",
+		"semantic-map"
+	],
+	"dependencies": {
+		"@semanticatlas/core": "github:SemanticAtlas/semantic-atlas-core#core-dist-v0.13.1",
+		"@semanticatlas/engine": "github:SemanticAtlas/semantic-atlas-engine#engine-dist-v0.6.0"
+	},
+	"gitHead": "702a6814d2120626622e92e27b8ed228fe5bd9ed"
+}

@@ -1,0 +1,103 @@
+/**
+ * The facade: one object per folder of notes that runs the workers, keeps the model and the
+ * index on the device, and answers search, related notes, analysis (by meaning when the model
+ * is there, by the links otherwise), projections and the structure report. It makes no network
+ * request: WebAssembly modules, model files and workers come from the host.
+ */
+import { PhysicsClient, type AnalysisResult, type AnalysisWorkerLike, type Atlas, type EdgeInput, type IndexHit, type ModelSpec, type NoteInput, type PhysicsWorkerLike, type PreviousAnalysis, type ProjectionMethod, type ProjectionResult, type SemanticIndexSettings, type StructureReport, type WorkerLike } from '@semanticatlas/core';
+import { type ModelSource, type Progress } from './model.js';
+/** WebAssembly bytes or module, or a function of the host that gives them (on first use). */
+export type WasmSource = BufferSource | WebAssembly.Module | (() => Promise<BufferSource | WebAssembly.Module>);
+export interface AtlasOptions {
+    /** @semanticatlas/engine's engine.wasm (analysis, projections, physics, link graph). */
+    engineWasm: WasmSource;
+    /** @semanticatlas/engine's embed.wasm (needed only with the model). */
+    embedWasm?: WasmSource;
+    /** Names this folder of notes in the device's storage (several folders, several indexes). */
+    folderKey: string;
+    /** Worker factories; by default the module workers shipped next to this file. */
+    workers?: {
+        analysis?: () => Worker | AnalysisWorkerLike;
+        embed?: () => Worker | WorkerLike;
+        physics?: () => Worker | PhysicsWorkerLike;
+    };
+    /** IndexedDB to use (default the global one). */
+    indexedDB?: IDBFactory;
+    /** Passage settings of the index (a change rebuilds it). */
+    settings?: Partial<SemanticIndexSettings>;
+    /** Model (default granite-r2-q8_0); for tests, a spec of one's own. */
+    spec?: ModelSpec;
+}
+/** What the analysis needs of each note besides its vector. */
+export interface AnalysisNote {
+    id: string;
+    title: string;
+    headings?: string[];
+    tags?: string[];
+    /** Start of the text, for names (optional). */
+    text?: string;
+}
+export interface AnalyzeInput {
+    notes: readonly AnalysisNote[];
+    links: EdgeInput[];
+}
+export declare class SemanticAtlas {
+    private readonly options;
+    readonly spec: ModelSpec;
+    private relationsAtlas;
+    private analysisClient;
+    private embedClient;
+    private semantic;
+    private models;
+    constructor(options: AtlasOptions);
+    /** The engine for `<sa-relations>` (`element.atlas = await atlas.relations()`). */
+    relations(): Promise<Atlas>;
+    private analysis;
+    private modelStore;
+    /** The model's files are on the device. */
+    modelInstalled(): Promise<boolean>;
+    /** Gets, checks (SHA-256) and keeps the model's files. Call it only after the user agreed. */
+    installModel(source: ModelSource, onProgress?: Progress): Promise<void>;
+    /** Starts the embedding worker with the stored model and opens the index; false without the model. */
+    loadModel(): Promise<boolean>;
+    /** Deletes this folder's index, and the model too when `model` is true. */
+    clear(model?: boolean): Promise<void>;
+    /** True once the model is loaded: search, related notes and the analysis by meaning work. */
+    get indexReady(): boolean;
+    private index;
+    /** Embeds new and changed notes (only those). */
+    update(notes: readonly NoteInput[], options?: {
+        onProgress?: Progress;
+        signal?: AbortSignal;
+    }): Promise<{
+        embedded: number;
+        unchanged: number;
+    }>;
+    remove(ids: readonly string[]): Promise<void>;
+    search(query: string, k?: number): Promise<IndexHit[]>;
+    related(id: string, k?: number): IndexHit[];
+    /**
+     * Clusters, names, roles, map, suggested links: by meaning when the model is loaded and at
+     * least 10 notes are indexed, by the links otherwise (`result.mode`).
+     */
+    analyze(input: AnalyzeInput, previous?: PreviousAnalysis, options?: {
+        resolution?: number;
+    }): Promise<AnalysisResult>;
+    /** A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. */
+    project(method: ProjectionMethod, options?: {
+        dims?: 2 | 3;
+        previous?: ReadonlyMap<string, readonly number[]>;
+    }): Promise<ProjectionResult>;
+    /** Structure report: links, folders and tags against the clusters of `result`. */
+    structure(result: AnalysisResult, input: {
+        links: EdgeInput[];
+        folders: Record<string, string>;
+        tags: Record<string, string | null>;
+    }): Promise<StructureReport>;
+    /** A physics simulation client (its own worker); dispose it with `terminate()`. */
+    physics(): Promise<PhysicsClient>;
+    /** Stops the workers and closes the storage. */
+    dispose(): void;
+}
+export declare function createSemanticAtlas(options: AtlasOptions): SemanticAtlas;
+//# sourceMappingURL=atlas.d.ts.map
