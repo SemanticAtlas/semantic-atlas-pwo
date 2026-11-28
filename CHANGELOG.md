@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
+### Fixed
+
+- `project()` also returns `ids`, the note of each point in the order of `x`, `y` and `z`; `indexedIds()` gives them without projecting. The points of a projection could not be matched to their notes.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
@@ -17,5 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Module worker entry files for the analysis, embedding and physics workers.
 - Depends on `@semanticatlas/core` 0.13.1 and `@semanticatlas/engine` 0.6.0.
 
-[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/releases/tag/v0.1.0

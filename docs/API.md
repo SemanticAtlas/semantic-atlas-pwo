@@ -41,7 +41,8 @@ const atlas = createSemanticAtlas({
 | `search(query, k)` | hybrid search (passages and notes by meaning, words by BM25) |
 | `related(id, k)` | closest notes, with their best passage |
 | `analyze({ notes, links }, previous?)` | clusters, names, roles, map, suggested links: by meaning with the model (`mode: 'meaning'`), by the links otherwise (`mode: 'links'`) |
-| `project(method, { dims, previous })` | t-SNE, UMAP or PaCMAP (2D or 3D) with its measured quality |
+| `project(method, { dims, previous })` | t-SNE, UMAP or PaCMAP (2D or 3D) with its measured quality; `ids[i]` is the note of the point `(x[i], y[i], z[i])` |
+| `indexedIds()` | ids of the indexed notes, in the order used by `project` |
 | `structure(result, { links, folders, tags })` | links, folders and tags against the clusters; misplaced notes |
 | `physics()` | a physics client (free physics, its own worker) |
 | `clear(model?)` | deletes this folder's index (and the model) |

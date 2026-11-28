@@ -83,11 +83,18 @@ export declare class SemanticAtlas {
     analyze(input: AnalyzeInput, previous?: PreviousAnalysis, options?: {
         resolution?: number;
     }): Promise<AnalysisResult>;
-    /** A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. */
+    /** Ids of the indexed notes (sorted), in the order used by `project`. */
+    indexedIds(): string[];
+    /**
+     * A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. `ids[i]` is
+     * the note of the point `(x[i], y[i], z[i])`.
+     */
     project(method: ProjectionMethod, options?: {
         dims?: 2 | 3;
         previous?: ReadonlyMap<string, readonly number[]>;
-    }): Promise<ProjectionResult>;
+    }): Promise<ProjectionResult & {
+        ids: string[];
+    }>;
     /** Structure report: links, folders and tags against the clusters of `result`. */
     structure(result: AnalysisResult, input: {
         links: EdgeInput[];

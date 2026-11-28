@@ -143,14 +143,21 @@ export class SemanticAtlas {
         const { result } = await client.analyzeLinks({ ids, docs: ids.map(doc), links: input.links }, options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution }, previous);
         return result;
     }
-    /** A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. */
+    /** Ids of the indexed notes (sorted), in the order used by `project`. */
+    indexedIds() {
+        return this.index().noteVectors().ids;
+    }
+    /**
+     * A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. `ids[i]` is
+     * the note of the point `(x[i], y[i], z[i])`.
+     */
     async project(method, options = {}) {
         const { ids, vectors, dims } = this.index().noteVectors();
         const client = await this.analysis();
         const opts = { method, seed: 1, dims: options.dims ?? 2 };
         if (options.previous)
             opts.previous = options.previous;
-        return (await client.project({ ids, vectors, dims }, opts)).projection;
+        return { ...(await client.project({ ids, vectors, dims }, opts)).projection, ids };
     }
     /** Structure report: links, folders and tags against the clusters of `result`. */
     async structure(result, input) {
