@@ -1,8 +1,9 @@
 /**
  * <sa-space>: the notes in 3D (the core's SpaceView, WebGL 2). Without WebGL 2, an accessible
- * list of the notes, by area, replaces it. `sa-open` (detail `{ id }`) and `sa-select`.
+ * list of the notes, by area, replaces it. `sa-open` (detail `{ id }`), `sa-select` and
+ * `sa-viewchange` (detail: the `ViewState`) after the user moved or selected.
  */
-import { SPACE_CSS, SpaceView, type SpaceData, type SpaceLabels } from '@semanticatlas/core';
+import { SPACE_CSS, SpaceView, checkViewState, type CenterOptions, type RestoreOptions, type SpaceData, type SpaceLabels, type ViewState } from '@semanticatlas/core';
 import { adoptStyles, emit, host } from './base.js';
 
 export interface SpaceElement extends HTMLElement {
@@ -14,6 +15,14 @@ export interface SpaceElement extends HTMLElement {
 	select(id: string | null): void;
 	fitAll(): void;
 	refreshTheme(): void;
+	/** State of the view now (null before it is first rendered). */
+	getViewState(): ViewState | null;
+	/** Restores a state; given before the first render, it is applied once the view exists. */
+	setViewState(state: ViewState, options?: RestoreOptions): void;
+	/** Selects and centres a shown note; false, changing nothing, if it is not shown. */
+	centerOn(id: string, options?: CenterOptions): boolean;
+	/** Moves the camera at once instead of smoothly (default: the user's preference); read at first render. */
+	reducedMotion: boolean | undefined;
 }
 
 const FALLBACK_CSS = `
@@ -30,6 +39,29 @@ export function defineSpaceElement(registry: CustomElementRegistry, name = 'sa-s
 		private dataValue: SpaceData = { nodes: [], edges: [] };
 		private view: SpaceView | null = null;
 		private fallback: HTMLElement | null = null;
+		reducedMotion: boolean | undefined = undefined;
+		private pendingState: { state: ViewState; options: RestoreOptions } | null = null;
+
+		getViewState(): ViewState | null {
+			return this.view?.getViewState() ?? null;
+		}
+
+		setViewState(state: ViewState, options: RestoreOptions = {}): void {
+			checkViewState(state, 'space', 3);
+			if (this.view) this.view.setViewState(state, options);
+			else this.pendingState = { state, options };
+		}
+
+		centerOn(id: string, options: CenterOptions = {}): boolean {
+			return this.view?.centerOn(id, options) ?? false;
+		}
+
+		/** Applies a state given before the view and its data existed. */
+		private applyPending(): void {
+			if (!this.view || !this.pendingState || this.dataValue.nodes.length === 0) return;
+			this.view.setViewState(this.pendingState.state, this.pendingState.options);
+			this.pendingState = null;
+		}
 
 		get supported(): boolean {
 			return this.view?.supported() ?? false;
@@ -41,6 +73,7 @@ export function defineSpaceElement(registry: CustomElementRegistry, name = 'sa-s
 			this.dataValue = value;
 			if (this.view) {
 				this.view.setData(value);
+				this.applyPending();
 				if (this.fallback) this.renderFallback();
 			} else this.mount();
 		}
@@ -84,8 +117,13 @@ export function defineSpaceElement(registry: CustomElementRegistry, name = 'sa-s
 				onSelect: (id) => {
 					emit(this, 'sa-select', { id });
 				},
+				...(this.reducedMotion !== undefined ? { reducedMotion: this.reducedMotion } : {}),
+				onViewChange: (state) => {
+					emit(this, 'sa-viewchange', state);
+				},
 			});
 			this.view.setData(this.dataValue);
+			this.applyPending();
 			if (!this.view.supported()) {
 				this.fallback = shadow.ownerDocument.createElement('nav');
 				this.fallback.className = 'sa-space-fallback';

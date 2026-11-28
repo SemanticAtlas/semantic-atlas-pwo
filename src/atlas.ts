@@ -22,6 +22,8 @@ import {
 	type EdgeInput,
 	type IndexHit,
 	type ModelSpec,
+	type AxisInput,
+	type AxisScores,
 	type ModelStore,
 	type NoteInput,
 	type PhysicsWorkerLike,
@@ -50,6 +52,13 @@ export interface AtlasOptions {
 	indexedDB?: IDBFactory;
 	/** Passage settings of the index (a change rebuilds it). */
 	settings?: Partial<SemanticIndexSettings>;
+	/**
+	 * Kernel threads for embedding, with engine's `embed-mt.wasm` as `embedWasm` (computers;
+	 * needs SharedArrayBuffer, so a cross-origin isolated page): the embedding worker starts
+	 * `helpers` copies of itself (`workerType` 'module' by default, as the default workers).
+	 * The vectors are the same bits as with `embed.wasm`.
+	 */
+	threads?: { helpers: number; workerType?: 'classic' | 'module' };
 	/** Model: one of `MODELS` (default granite-r2-q8_0; `MODELS['qwen3-0.6b-q8_0']` is slower, better, computers only), or a spec of one's own for tests. */
 	spec?: ModelSpec;
 }
@@ -148,6 +157,7 @@ export class SemanticAtlas {
 				chunk: chunkSettings(settings),
 				titleWeight: settings.titleWeight,
 				...(this.spec.outputDims !== undefined ? { outputDims: this.spec.outputDims } : {}),
+				...(this.options.threads && this.options.threads.helpers > 0 ? { threads: { helpers: this.options.threads.helpers, workerType: this.options.threads.workerType ?? 'module' } } : {}),
 			},
 			[weights.buffer],
 		);
@@ -191,6 +201,20 @@ export class SemanticAtlas {
 
 	async search(query: string, k = 20): Promise<IndexHit[]> {
 		return this.index().search(query, k);
+	}
+
+	/**
+	 * Cosine of every note with each axis (a free text, example notes, or both), the nearest
+	 * axis, and centiles among all the notes of this folder even when `ids` asks for some.
+	 * `missing`: asked notes without a vector. Throws `AxisError` for an unusable axis.
+	 */
+	async scoreAxes(axes: readonly AxisInput[], options: { ids?: readonly string[] } = {}): Promise<AxisScores> {
+		return this.index().scoreAxes(axes, options);
+	}
+
+	/** Notes ranked by their cosine with a free text, with centiles among all the notes of this folder. */
+	async scoreText(text: string, options: { ids?: readonly string[] } = {}): Promise<{ hits: { id: string; score: number; centile: number }[]; missing: string[] }> {
+		return this.index().scoreText(text, options);
 	}
 
 	/** Closest notes, with their best passage and their centile among random pairs (`minCentile` leaves out the weaker ones). */

@@ -67,4 +67,28 @@ describe('createSemanticAtlas', () => {
 		expect(embed.inits.at(-1)?.outputDims).toBe(2);
 		atlas.dispose();
 	});
+
+	it('scores the notes against axes and a free text, with centiles of the whole folder', async () => {
+		const { spec, files } = tinySpec();
+		const factory = new IDBFactory();
+		const embed = embedWorker();
+		const atlas = createSemanticAtlas({ engineWasm, embedWasm: new Uint8Array(8), folderKey: 'f4', indexedDB: factory, spec, threads: { helpers: 3 }, workers: { analysis: analysisWorker, embed: () => embed } });
+		await expect(atlas.scoreText('jazz')).rejects.toThrow(/model/);
+		await atlas.installModel({ type: 'files', files: [{ bytes: files.weights }, { bytes: files.tokenizer }, { bytes: files.config }] });
+		await atlas.loadModel();
+		expect(embed.inits.at(-1)?.threads).toEqual({ helpers: 3, workerType: 'module' });
+		await atlas.update(ids.map((id) => input(id, `${id.split('/')[0]} ${id.split('/')[0]} words`)));
+		const axes = [{ id: 'music', text: 'jazz jazz' }, { id: 'baking', examples: ['bread/0.md', 'gone.md'] }];
+		const all = await atlas.scoreAxes(axes);
+		expect(all.notes.size).toBe(ids.length);
+		const some = await atlas.scoreAxes(axes, { ids: ['bread/1.md', 'gone.md'] });
+		expect(some.notes.get('bread/1.md')).toEqual(all.notes.get('bread/1.md'));
+		expect(some.missing).toEqual(['gone.md']);
+		expect(some.axes[1]!.missingExamples).toEqual(['gone.md']);
+		await expect(atlas.scoreAxes([{ id: 'none', examples: ['gone.md'] }])).rejects.toMatchObject({ name: 'AxisError', axis: 'none' });
+		const text = await atlas.scoreText('bread bread', { ids: ['bread/2.md', 'jazz/2.md'] });
+		expect(text.hits.map((h) => h.id)).toHaveLength(2);
+		expect(text.hits[0]!.score).toBeGreaterThanOrEqual(text.hits[1]!.score);
+		atlas.dispose();
+	});
 });

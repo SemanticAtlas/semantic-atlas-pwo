@@ -1,9 +1,10 @@
 /**
  * <sa-explorer>: the notes placed by meaning (a projection or the free physics), coloured and
  * sized by the host, with links by kind, suggested links and a drift path (the core's
- * ExplorerView). `sa-open` (detail `{ id }`) and `sa-select` (detail `{ id }`, null when cleared).
+ * ExplorerView). `sa-open` (detail `{ id }`), `sa-select` (detail `{ id }`, null when cleared) and
+ * `sa-viewchange` (detail: the `ViewState`) after the user moved or selected.
  */
-import { EXPLORER_CSS, ExplorerView, type ExplorerData, type ExplorerEdgeKind, type ExplorerLabels } from '@semanticatlas/core';
+import { EXPLORER_CSS, ExplorerView, checkViewState, type CenterOptions, type ExplorerData, type ExplorerEdgeKind, type ExplorerLabels, type RestoreOptions, type ViewState } from '@semanticatlas/core';
 import { adoptStyles, emit, host } from './base.js';
 
 export interface ExplorerElement extends HTMLElement {
@@ -19,6 +20,14 @@ export interface ExplorerElement extends HTMLElement {
 	setPath(ids: readonly string[]): void;
 	fitAll(): void;
 	refreshTheme(): void;
+	/** State of the view now (null before it is first rendered). */
+	getViewState(): ViewState | null;
+	/** Restores a state; given before the first render, it is applied once the view exists. */
+	setViewState(state: ViewState, options?: RestoreOptions): void;
+	/** Selects and centres a shown note; false, changing nothing, if it is not shown. */
+	centerOn(id: string, options?: CenterOptions): boolean;
+	/** Moves the camera at once instead of smoothly (default: the user's preference); read at first render. */
+	reducedMotion: boolean | undefined;
 }
 
 export function defineExplorerElement(registry: CustomElementRegistry, name = 'sa-explorer', Base: typeof HTMLElement = HTMLElement): void {
@@ -28,6 +37,29 @@ export function defineExplorerElement(registry: CustomElementRegistry, name = 's
 		private dataValue: ExplorerData = { nodes: [], edges: [], legend: { type: 'categories', entries: [] } };
 		private kinds: ExplorerEdgeKind[] = ['link', 'embed', 'property', 'suggested'];
 		private filterValue = '';
+		reducedMotion: boolean | undefined = undefined;
+		private pendingState: { state: ViewState; options: RestoreOptions } | null = null;
+
+		getViewState(): ViewState | null {
+			return this.view?.getViewState() ?? null;
+		}
+
+		setViewState(state: ViewState, options: RestoreOptions = {}): void {
+			checkViewState(state, 'explorer', 2);
+			if (this.view) this.view.setViewState(state, options);
+			else this.pendingState = { state, options };
+		}
+
+		centerOn(id: string, options: CenterOptions = {}): boolean {
+			return this.view?.centerOn(id, options) ?? false;
+		}
+
+		/** Applies a state given before the view and its data existed. */
+		private applyPending(): void {
+			if (!this.view || !this.pendingState || this.dataValue.nodes.length === 0) return;
+			this.view.setViewState(this.pendingState.state, this.pendingState.options);
+			this.pendingState = null;
+		}
 		private view: ExplorerView | null = null;
 
 		get data(): ExplorerData {
@@ -35,7 +67,10 @@ export function defineExplorerElement(registry: CustomElementRegistry, name = 's
 		}
 		set data(value: ExplorerData) {
 			this.dataValue = value;
-			if (this.view) this.view.setData(value);
+			if (this.view) {
+				this.view.setData(value);
+				this.applyPending();
+			}
 			else this.mount();
 		}
 		get edgeKinds(): ExplorerEdgeKind[] {
@@ -100,10 +135,15 @@ export function defineExplorerElement(registry: CustomElementRegistry, name = 's
 				onSelect: (id) => {
 					emit(this, 'sa-select', { id });
 				},
+				...(this.reducedMotion !== undefined ? { reducedMotion: this.reducedMotion } : {}),
+				onViewChange: (state) => {
+					emit(this, 'sa-viewchange', state);
+				},
 			});
 			this.view.setData(this.dataValue);
 			this.view.setEdgeKinds(this.kinds);
 			if (this.filterValue) this.view.setFilter(this.filterValue);
+			this.applyPending();
 		}
 	}
 	registry.define(name, SaExplorer);

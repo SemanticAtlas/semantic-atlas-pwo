@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { colourOf, type ViewState } from '../src/index';
 import { define } from '../src/define';
 import { deviceHint, supportsSpace } from '../src/device';
 import type { MapElement } from '../src/elements/map';
@@ -77,5 +78,52 @@ describe('device', () => {
 		const hint = deviceHint();
 		expect(typeof hint.phone).toBe('boolean');
 		expect(typeof hint.lowMemory).toBe('boolean');
+	});
+});
+
+describe('view state of the elements', () => {
+	const map = { groups: [{ id: 1, name: 'Jazz' }, { id: 2, name: 'Bread' }], points: [{ id: 'a.md', label: 'Bebop', group: 1, x: 0, y: 0, size: 1 }, { id: 'b.md', label: 'Rye', group: 2, x: 5, y: 5, size: 1 }] };
+	const nodes = [{ id: 'a.md', label: 'A', x: 0, y: 0, z: 0, colour: '#000000', size: 1 }, { id: 'b.md', label: 'B', x: 4, y: 2, z: 1, colour: '#000000', size: 1 }];
+
+	for (const kind of ['map', 'explorer', 'space'] as const) {
+		it(`<sa-${kind}> gives and restores its state, centres on a note and emits sa-viewchange`, () => {
+			vi.useFakeTimers();
+			const make = () => {
+				const el = document.createElement(`sa-${kind}`) as HTMLElement & {
+					data: unknown;
+					reducedMotion: boolean;
+					getViewState(): ViewState | null;
+					setViewState(s: ViewState): void;
+					centerOn(id: string, o?: { zoom?: number }): boolean;
+				};
+				el.reducedMotion = true;
+				expect(el.getViewState()).toBeNull();
+				document.body.append(el);
+				el.data = kind === 'map' ? map : kind === 'explorer' ? { nodes, edges: [], legend: { type: 'categories', entries: [] } } : { nodes, edges: [] };
+				return el;
+			};
+			const el = make();
+			const changes: ViewState[] = [];
+			el.addEventListener('sa-viewchange', (e) => changes.push((e as CustomEvent<ViewState>).detail));
+			expect(el.centerOn('b.md', { zoom: 2 })).toBe(true);
+			expect(el.centerOn('nowhere.md')).toBe(false);
+			const s = el.getViewState()!;
+			expect(s.kind).toBe(kind);
+			expect(s.selected).toBe('b.md');
+			vi.advanceTimersByTime(400);
+			expect(changes.at(-1)).toEqual(s);
+			// Given before the data, the state is applied once the view exists.
+			const other = document.createElement(`sa-${kind}`) as typeof el;
+			other.reducedMotion = true;
+			other.setViewState(s);
+			document.body.append(other);
+			other.data = el.data;
+			expect(other.getViewState()).toEqual(s);
+			vi.useRealTimers();
+		});
+	}
+
+	it('exports the colour of a group for a legend', () => {
+		expect(colourOf(2)).toMatch(/^#[0-9A-F]{6}$/i);
 	});
 });

@@ -82,7 +82,7 @@ export function embedWorker(): WorkerLike & { embedded: string[]; inits: Record<
 		postMessage(req: WorkerRequest) {
 			if (req.type === 'init') inits.push(req.config as unknown as Record<string, unknown>);
 			queueMicrotask(() => {
-				if (req.type === 'init') reply({ id: req.id, type: 'ready', dims: 4, maxTokens: 64 });
+				if (req.type === 'init') reply({ id: req.id, type: 'ready', dims: 4, maxTokens: 64, threads: 0 });
 				else if (req.type === 'embedQuery') reply({ id: req.id, type: 'query', vector: vec(req.text) });
 				else if (req.type === 'embedNotes') {
 					for (const n of req.notes) {
