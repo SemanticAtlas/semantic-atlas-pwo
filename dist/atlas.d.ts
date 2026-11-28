@@ -75,7 +75,10 @@ export declare class SemanticAtlas {
     }>;
     remove(ids: readonly string[]): Promise<void>;
     search(query: string, k?: number): Promise<IndexHit[]>;
-    related(id: string, k?: number): IndexHit[];
+    /** Closest notes, with their best passage and their centile among random pairs (`minCentile` leaves out the weaker ones). */
+    related(id: string, k?: number, options?: {
+        minCentile?: number;
+    }): IndexHit[];
     /**
      * Clusters, names, roles, map, suggested links: by meaning when the model is loaded and at
      * least 10 notes are indexed, by the links otherwise (`result.mode`).

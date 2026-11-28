@@ -39,7 +39,7 @@ const atlas = createSemanticAtlas({
 | `update(notes, { onProgress, signal })` | embeds new and changed notes only (content hash) |
 | `remove(ids)` | forgets deleted notes |
 | `search(query, k)` | hybrid search (passages and notes by meaning, words by BM25) |
-| `related(id, k)` | closest notes, with their best passage |
+| `related(id, k, { minCentile })` | closest notes, with their best passage and their `centile` among random pairs of notes (below about 90, hardly related); `minCentile` leaves out the weaker ones |
 | `analyze({ notes, links }, previous?)` | clusters, names, roles, map, suggested links: by meaning with the model (`mode: 'meaning'`), by the links otherwise (`mode: 'links'`) |
 | `project(method, { dims, previous })` | t-SNE, UMAP or PaCMAP (2D or 3D) with its measured quality; `ids[i]` is the note of the point `(x[i], y[i], z[i])` |
 | `indexedIds()` | ids of the indexed notes, in the order used by `project` |
@@ -47,6 +47,8 @@ const atlas = createSemanticAtlas({
 | `physics()` | a physics client (free physics, its own worker) |
 | `clear(model?)` | deletes this folder's index (and the model) |
 | `dispose()` | stops the workers |
+
+**Short notes.** With very short notes (a title and a sentence) or few notes, the closest note may be off topic: the model has little to go on and something is always "closest". Show or filter by `centile` (e.g. `minCentile: 90`) rather than by the raw score, whose scale depends on the model.
 
 `previous` (identifiers, names and positions of the last analysis) keeps the clusters and the map stable: keep `result.notes` and `result.clusters` between runs.
 
