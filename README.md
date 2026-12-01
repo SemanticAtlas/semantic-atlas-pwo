@@ -6,7 +6,7 @@ Semantic Atlas as web components and a facade, for [progressive-web-office](http
 - **Facade** `createSemanticAtlas`: the local embedding model (installed only when the host asks, every file checked by SHA-256), an index updated only for changed notes, hybrid search, related notes, the analysis (by meaning with the model, by the links without it), projections, the structure report and the physics.
 - **No network**: WebAssembly modules, model files and workers come from the host. Every user-facing string is a parameter. Accessible lists and keyboard paths in every view; reduced motion respected.
 
-Built on [@semanticatlas/core](https://github.com/SemanticAtlas/semantic-atlas-core) and [@semanticatlas/engine](https://github.com/SemanticAtlas/semantic-atlas-engine). MIT.
+The elements now live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web) and remain re-exported here; the facade and worker entry points remain in PWO. Built on [@semanticatlas/core](https://github.com/SemanticAtlas/semantic-atlas-core) and [@semanticatlas/engine](https://github.com/SemanticAtlas/semantic-atlas-engine). MIT.
 
 ```ts
 import { define, createSemanticAtlas, supportsSpace, deviceHint } from '@semanticatlas/pwo';

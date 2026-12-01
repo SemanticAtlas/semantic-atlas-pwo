@@ -4,13 +4,9 @@
  * for the facade. No network request is made; the host provides WebAssembly, model files and,
  * if it wishes, the workers.
  */
-export { define } from './define.js';
+export { define, supportsSpace, deviceHint, type DeviceHint, type MapElement, type ExplorerElement, type SpaceElement } from '@semanticatlas/web';
 export { createSemanticAtlas, SemanticAtlas, type AtlasOptions, type AnalyzeInput, type AnalysisNote, type WasmSource } from './atlas.js';
 export { installModel, storedModel, type ModelSource, type ManifestFile, type Progress, type AssetKey } from './model.js';
-export { supportsSpace, deviceHint, type DeviceHint } from './device.js';
-export type { MapElement } from './elements/map.js';
-export type { ExplorerElement } from './elements/explorer.js';
-export type { SpaceElement } from './elements/space.js';
 export {
 	MAP_CSS,
 	EXPLORER_CSS,

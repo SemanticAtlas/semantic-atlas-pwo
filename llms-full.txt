@@ -8,7 +8,7 @@ Semantic Atlas as web components and a facade, for [progressive-web-office](http
 - **Facade** `createSemanticAtlas`: the local embedding model (installed only when the host asks, every file checked by SHA-256), an index updated only for changed notes, hybrid search, related notes, the analysis (by meaning with the model, by the links without it), projections, the structure report and the physics.
 - **No network**: WebAssembly modules, model files and workers come from the host. Every user-facing string is a parameter. Accessible lists and keyboard paths in every view; reduced motion respected.
 
-Built on [@semanticatlas/core](https://github.com/SemanticAtlas/semantic-atlas-core) and [@semanticatlas/engine](https://github.com/SemanticAtlas/semantic-atlas-engine). MIT.
+The elements now live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web) and remain re-exported here; the facade and worker entry points remain in PWO. Built on [@semanticatlas/core](https://github.com/SemanticAtlas/semantic-atlas-core) and [@semanticatlas/engine](https://github.com/SemanticAtlas/semantic-atlas-engine). MIT.
 
 ```ts
 import { define, createSemanticAtlas, supportsSpace, deviceHint } from '@semanticatlas/pwo';
@@ -50,6 +50,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+
+- Extract the reusable elements and device helpers to `@semanticatlas/web` 0.1.0 and re-export the existing PWO API. The facade and worker paths remain in PWO; use `@semanticatlas/core` 0.20.0.
 
 ## [0.5.0] - 2026-11-28
 
@@ -125,6 +129,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 `"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v<version>"`. Its dependencies `@semanticatlas/core` and `@semanticatlas/engine` are git tags too. When updating, npm (11) may keep the versions of these two that an existing `package-lock.json` already holds, although the new version asks for others: check `npm ls @semanticatlas/core @semanticatlas/engine` against the versions named in this package's CHANGELOG, and if they differ, list them in your own `package.json` with the same tags (or regenerate the lockfile).
 
 ## Elements
+
+The reusable implementations live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web); PWO re-exports their existing API.
 
 `define({ prefix = 'sa', registry = customElements, Base = HTMLElement })` defines `<prefix>-relations`, `<prefix>-map`, `<prefix>-explorer` and `<prefix>-space`. Nothing is defined on import. Data, labels and options are **properties** (not attributes). Events are `CustomEvent`s that bubble and cross the shadow root:
 

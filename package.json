@@ -52,8 +52,9 @@
 		"semantic-map"
 	],
 	"dependencies": {
-		"@semanticatlas/core": "github:SemanticAtlas/semantic-atlas-core#core-dist-v0.17.0",
-		"@semanticatlas/engine": "github:SemanticAtlas/semantic-atlas-engine#engine-dist-v0.8.0"
+		"@semanticatlas/core": "github:SemanticAtlas/semantic-atlas-core#core-dist-v0.20.0",
+		"@semanticatlas/engine": "github:SemanticAtlas/semantic-atlas-engine#engine-dist-v0.8.0",
+		"@semanticatlas/web": "github:SemanticAtlas/semantic-atlas-web#web-dist-v0.1.0"
 	},
 	"devDependencies": {
 		"@eslint/js": "9.39.5",

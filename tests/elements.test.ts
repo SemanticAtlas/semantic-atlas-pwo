@@ -1,11 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { colourOf, type ViewState } from '../src/index';
-import { define } from '../src/define';
-import { deviceHint, supportsSpace } from '../src/device';
-import type { MapElement } from '../src/elements/map';
-import type { ExplorerElement } from '../src/elements/explorer';
-import type { SpaceElement } from '../src/elements/space';
+import { colourOf, define, deviceHint, supportsSpace, type ViewState, type MapElement, type ExplorerElement, type SpaceElement } from '../src/index';
 
 define();
 
