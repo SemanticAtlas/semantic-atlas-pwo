@@ -1,6 +1,12 @@
 # API
 
+## Installing
+
+`"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v<version>"`. Its dependencies `@semanticatlas/core` and `@semanticatlas/engine` are git tags too. When updating, npm (11) may keep the versions of these two that an existing `package-lock.json` already holds, although the new version asks for others: check `npm ls @semanticatlas/core @semanticatlas/engine` against the versions named in this package's CHANGELOG, and if they differ, list them in your own `package.json` with the same tags (or regenerate the lockfile).
+
 ## Elements
+
+The reusable implementations live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web); PWO re-exports their existing API.
 
 `define({ prefix = 'sa', registry = customElements, Base = HTMLElement })` defines `<prefix>-relations`, `<prefix>-map`, `<prefix>-explorer` and `<prefix>-space`. Nothing is defined on import. Data, labels and options are **properties** (not attributes). Events are `CustomEvent`s that bubble and cross the shadow root:
 

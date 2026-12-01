@@ -1,6 +1,6 @@
 {
 	"name": "@semanticatlas/pwo",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"description": "Semantic Atlas web component for progressive-web-office: custom elements for the link graph, the map, the explorer and the 3D space, and a facade over the analysis worker. No network of its own.",
 	"type": "module",
 	"license": "MIT",
@@ -43,8 +43,9 @@
 		"semantic-map"
 	],
 	"dependencies": {
-		"@semanticatlas/core": "github:SemanticAtlas/semantic-atlas-core#core-dist-v0.17.0",
-		"@semanticatlas/engine": "github:SemanticAtlas/semantic-atlas-engine#engine-dist-v0.8.0"
+		"@semanticatlas/core": "github:SemanticAtlas/semantic-atlas-core#core-dist-v0.20.0",
+		"@semanticatlas/engine": "github:SemanticAtlas/semantic-atlas-engine#engine-dist-v0.8.0",
+		"@semanticatlas/web": "github:SemanticAtlas/semantic-atlas-web#web-dist-v0.1.0"
 	},
-	"gitHead": "ee1734b70f8f8737a4a41f28515ad3d11f917568"
+	"gitHead": "02f5ef24aab0bcf109843a4c3ada27d900c6f2c3"
 }
