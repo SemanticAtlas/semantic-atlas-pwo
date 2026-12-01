@@ -28,7 +28,7 @@ See [docs/API.md](docs/API.md) for the elements, the facade, the model installat
 ## Installation
 
 ```json
-"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.3.0"
+"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.6.0"
 ```
 
 ## Development
@@ -50,6 +50,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.6.0] - 2026-12-01
 
 ### Changed
 

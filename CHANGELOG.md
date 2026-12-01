@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-01
+
 ### Changed
 
 - Extract the reusable elements and device helpers to `@semanticatlas/web` 0.1.0 and re-export the existing PWO API. The facade and worker paths remain in PWO; use `@semanticatlas/core` 0.20.0.
