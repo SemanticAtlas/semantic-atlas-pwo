@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { colourOf, define, deviceHint, supportsSpace, type ViewState, type MapElement, type ExplorerElement, type SpaceElement } from '../src/index';
+import { colourOf, define, deviceHint, supportsSpace, spaceOrientation, withSpaceOrientation, buildTimeline, ViewStateError, type ViewState, type MapElement, type ExplorerElement, type SpaceElement } from '../src/index';
 
 define();
 
@@ -15,6 +15,19 @@ const opened = (el: HTMLElement): string[] => {
 };
 
 describe('elements', () => {
+	it('exposes 3D display and environment options through the facade', () => {
+		const el = document.createElement('sa-space') as SpaceElement;
+		const display = { projection: 'orthographic', lighting: 'zenith', appearance: 'dark', exposure: 1, shadows: false } as const;
+		el.setDisplay(display);
+		el.setEnvironment({ grid: true, stars: true });
+		document.body.append(el);
+		expect(el.getDisplay()).toEqual(display);
+		expect(el.getEnvironment()).toEqual({ grid: true, stars: true });
+		expect(() => { el.setViewState({ version: 1, kind: 'map', camera: { x: 0, y: 0, scale: 1, width: 100, height: 100 }, selected: null }); }).toThrow(ViewStateError);
+		const state: ViewState = { version: 1, kind: 'space', camera: { target: [0, 0, 0], distance: 4, yaw: 0, pitch: 0 }, selected: null };
+		expect(spaceOrientation(withSpaceOrientation(state, { yaw: 1, pitch: 0.3 }))).toEqual({ yaw: 1, pitch: 0.3 });
+		expect(buildTimeline({ notes: [], groups: [], period: 'year' }).periods).toEqual([]);
+	});
 	it('defines the four elements once, with a prefix of the host', () => {
 		for (const name of ['sa-relations', 'sa-map', 'sa-explorer', 'sa-space']) expect(customElements.get(name)).toBeDefined();
 		define();
