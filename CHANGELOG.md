@@ -5,7 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-02
+
+### Added
+
+- The facade accepts a host-owned embedder and matching model spec, including experimental Clipstral, without downloading a model or starting an embedding worker. The host manages consent, passage settings and backend lifetime.
+- The facade can disable language centring with `centring: 'none'`.
+- Re-export the shared web 0.6.0 APIs, including timeline charts, numeric gauges, discovery, statistics and 3D display/orientation controls.
+
+### Changed
+
+- Align the facade and web component on core 0.21.0; engine remains 0.8.0.
 
 ## [0.6.0] - 2026-12-01
 

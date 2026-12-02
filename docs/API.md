@@ -6,7 +6,7 @@
 
 ## Elements
 
-The reusable implementations live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web); PWO re-exports their existing API.
+The reusable implementations live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web); PWO 0.7.0 re-exports web 0.6.0, including timeline, discovery, statistics, reviewed-research, landscape helpers and 3D display/orientation controls. See the [web API](https://github.com/SemanticAtlas/semantic-atlas-web/blob/main/docs/API.md) and its parity inventory for exact contracts and host responsibilities. Both use core 0.21.0; check the resolved tree to avoid duplicate, incompatible core instances.
 
 `define({ prefix = 'sa', registry = customElements, Base = HTMLElement })` defines `<prefix>-relations`, `<prefix>-map`, `<prefix>-explorer` and `<prefix>-space`. Nothing is defined on import. Data, labels and options are **properties** (not attributes). Events are `CustomEvent`s that bubble and cross the shadow root:
 
@@ -44,7 +44,7 @@ const atlas = createSemanticAtlas({
 	embedWasm,               // the same, for the model (optional until the model is used)
 	folderKey,               // names this folder's index on the device
 	workers?: { analysis?, embed?, physics? },   // factories; default: the module workers of this package
-	indexedDB?, settings?, spec?,
+	indexedDB?, settings?, spec?, embedder?, centring?,
 	threads?: { helpers, workerType? },          // with embed-mt.wasm as embedWasm: kernel threads
 });
 ```
@@ -52,9 +52,9 @@ const atlas = createSemanticAtlas({
 | Method | What it does |
 |---|---|
 | `relations()` | engine for `<sa-relations>` |
-| `modelInstalled()` | the model's files are on the device |
+| `modelInstalled()` | the model's files are on the device, or the host supplied an embedder (without checking its readiness) |
 | `installModel(source, onProgress)` | gets, checks (SHA-256) and keeps the model: only after the user agreed |
-| `loadModel()` | starts the embedding worker and opens the index; false without the model |
+| `loadModel()` | opens the index with the host's embedder or starts the embedding worker; false without an installed model |
 | `update(notes, { onProgress, signal })` | embeds new and changed notes only (content hash) |
 | `remove(ids)` | forgets deleted notes |
 | `search(query, k)` | hybrid search (passages and notes by meaning, words by BM25) |
@@ -69,7 +69,7 @@ const atlas = createSemanticAtlas({
 | `clear(model?)` | deletes this folder's index (and the model) |
 | `dispose()` | stops the workers |
 
-**Languages.** Vectors are centred by language (French or English, guessed from each note's common words) before related notes, search, analysis and projections, so that a note and its translation, or two notes on one topic in two languages, come close; queries are centred the same way.
+**Languages.** By default, vectors are centred by language (French or English, guessed from each note's common words) before related notes, search, analysis and projections; queries are centred the same way. `centring: 'none'` leaves vectors uncentred, which can be preferable for other languages and models.
 
 **Short notes.** With very short notes (a title and a sentence) or few notes, the closest note may be off topic: the model has little to go on and something is always "closest". Show or filter by `centile` (e.g. `minCentile: 90`) rather than by the raw score, whose scale depends on the model.
 
@@ -90,6 +90,12 @@ Pinned files (release `granite-r2-q8_0-v1`): weights `granite-r2-q8_0.gguf` 103,
 `spec` picks the model (default `MODELS['granite-r2-q8_0']`). `MODELS['qwen3-0.6b-q8_0']` (Qwen3-Embedding-0.6B, Apache-2.0, `desktopOnly: true`) gives better maps and search across languages (topic purity of the 10 closest notes 0.731 against 0.705, title search across French and English 0.912 against 0.854) but is about 14 times slower (about 50 minutes for 500 notes on one core) and needs about 660 MB of memory: offer it on computers only (`deviceHint()`), as an option the user chooses knowing the cost. Its vectors are cut to 512 dimensions (`outputDims`, passed to the worker). Each folder's index belongs to one model: changing `spec` means `clear()` and indexing again.
 
 Its files are the official ones on Hugging Face at a fixed commit (CORS `*`, ranges, redirect to `*.cdn.hf.co`), not on the model site: use `{ type: 'transport' }` with the URLs of `spec.assets`, or `{ type: 'files' }`. Weights `Qwen3-Embedding-0.6B-Q8_0.gguf` 639,150,592 B, SHA-256 `06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439`; tokenizer `tokenizer.json` 11,423,705 B, `def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a`; config `config.json` 727 B, `b5bf1f51fc45be473a54718cef92448d90a1be001bf9b9a44b8c7f10a19feaa9`.
+
+### Host-owned embedder
+
+Pass `embedder` and an explicit, matching `spec` to `createSemanticAtlas`, then call `loadModel()`; no model download, model store or embedding worker is used. The host creates, checks and disposes the embedder, keeps its passage settings identical to `settings`, and obtains consent before any private content is sent to another process or service. `modelInstalled()` reports that an embedder was supplied, not whether it is responsive. `installModel()` rejects this configuration. `dispose()` and `clear()` do not close a host-owned backend.
+
+The shared core's experimental Clipstral adapter and desktop Python worker can be supplied this way, with its `CLIPSTRAL_MODEL` spec and optionally `centring: 'none'`. They are not included in the currently pinned core release; a host must explicitly provide a core version containing them. A browser cannot start the Python worker, and the PWO application has no built-in Clipstral setting or image index. See the [core backend guide](https://github.com/SemanticAtlas/semantic-atlas-core/blob/main/src/embed/clipstral-runtime/README.md) for model size, privacy and limitations.
 
 ### Kernel threads
 

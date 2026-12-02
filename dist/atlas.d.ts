@@ -4,10 +4,14 @@
  * is there, by the links otherwise), projections and the structure report. It makes no network
  * request: WebAssembly modules, model files and workers come from the host.
  */
-import { PhysicsClient, type AnalysisResult, type AnalysisWorkerLike, type Atlas, type EdgeInput, type IndexHit, type ModelSpec, type AxisInput, type AxisScores, type NoteInput, type PhysicsWorkerLike, type PreviousAnalysis, type ProjectionMethod, type ProjectionResult, type SemanticIndexSettings, type StructureReport, type WorkerLike } from '@semanticatlas/core';
+import { PhysicsClient, type AnalysisResult, type AnalysisWorkerLike, type Atlas, type EdgeInput, type Embedder, type IndexHit, type ModelSpec, type AxisInput, type AxisScores, type NoteInput, type PhysicsWorkerLike, type PreviousAnalysis, type ProjectionMethod, type ProjectionResult, type SemanticIndexSettings, type StructureReport, type WorkerLike } from '@semanticatlas/core';
 import { type ModelSource, type Progress } from './model.js';
 /** WebAssembly bytes or module, or a function of the host that gives them (on first use). */
 export type WasmSource = BufferSource | WebAssembly.Module | (() => Promise<BufferSource | WebAssembly.Module>);
+/** Also accepts Clipstral metadata with a host-owned backend; the pinned core predates it. */
+export type HostModelSpec = Omit<ModelSpec, 'modelType'> & {
+    modelType: ModelSpec['modelType'] | 'mistral_contrastive';
+};
 export interface AtlasOptions {
     /** @semanticatlas/engine's engine.wasm (analysis, projections, physics, link graph). */
     engineWasm: WasmSource;
@@ -36,7 +40,11 @@ export interface AtlasOptions {
         workerType?: 'classic' | 'module';
     };
     /** Model: one of `MODELS` (default granite-r2-q8_0; `MODELS['qwen3-0.6b-q8_0']` is slower, better, computers only), or a spec of one's own for tests. */
-    spec?: ModelSpec;
+    spec?: HostModelSpec;
+    /** Optional host-owned embedder. An explicit matching spec and passage settings are required. */
+    embedder?: Embedder;
+    /** Centring for the semantic index (default: language). */
+    centring?: 'language' | 'none';
 }
 /** What the analysis needs of each note besides its vector. */
 export interface AnalysisNote {
@@ -53,18 +61,19 @@ export interface AnalyzeInput {
 }
 export declare class SemanticAtlas {
     private readonly options;
-    readonly spec: ModelSpec;
+    readonly spec: HostModelSpec;
     private relationsAtlas;
     private analysisClient;
     private embedClient;
     private semantic;
     private models;
     constructor(options: AtlasOptions);
+    private wasmSpec;
     /** The engine for `<sa-relations>` (`element.atlas = await atlas.relations()`). */
     relations(): Promise<Atlas>;
     private analysis;
     private modelStore;
-    /** The model's files are on the device. */
+    /** The model's files are on the device, or the host has supplied an embedder. */
     modelInstalled(): Promise<boolean>;
     /** Gets, checks (SHA-256) and keeps the model's files. Call it only after the user agreed. */
     installModel(source: ModelSource, onProgress?: Progress): Promise<void>;

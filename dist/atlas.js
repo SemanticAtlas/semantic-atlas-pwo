@@ -27,7 +27,17 @@ export class SemanticAtlas {
     models = null;
     constructor(options) {
         this.options = options;
+        if (options.embedder && !options.spec)
+            throw new Error('An external embedder requires an explicit model spec');
         this.spec = options.spec ?? MODELS[DEFAULT_MODEL];
+        if (this.spec.modelType === 'mistral_contrastive' && !options.embedder)
+            throw new Error('Clipstral requires an external embedder');
+    }
+    wasmSpec() {
+        const modelType = this.spec.modelType;
+        if (modelType === 'mistral_contrastive')
+            throw new Error('Clipstral cannot run in the WASM embedder');
+        return { ...this.spec, modelType };
     }
     /** The engine for `<sa-relations>` (`element.atlas = await atlas.relations()`). */
     relations() {
@@ -51,19 +61,30 @@ export class SemanticAtlas {
         return this.models;
     }
     // ---- model ---------------------------------------------------------------------------------
-    /** The model's files are on the device. */
+    /** The model's files are on the device, or the host has supplied an embedder. */
     async modelInstalled() {
-        return (await storedModel(this.spec, await this.modelStore())) !== null;
+        if (this.options.embedder)
+            return true;
+        return (await storedModel(this.wasmSpec(), await this.modelStore())) !== null;
     }
     /** Gets, checks (SHA-256) and keeps the model's files. Call it only after the user agreed. */
     async installModel(source, onProgress) {
-        await installModel(this.spec, await this.modelStore(), source, onProgress);
+        if (this.options.embedder)
+            throw new Error('The external embedder is managed by the host, not installModel');
+        await installModel(this.wasmSpec(), await this.modelStore(), source, onProgress);
     }
     /** Starts the embedding worker with the stored model and opens the index; false without the model. */
     async loadModel() {
         if (this.semantic)
             return true;
-        const files = await storedModel(this.spec, await this.modelStore());
+        const settings = { titleWeight: 0.2, maxChunkTokens: 256, overlapTokens: 32, minTokens: 8, includeCode: false, ...this.options.settings };
+        if (this.options.embedder) {
+            const store = this.options.indexedDB ? await openIndexStore(this.options.folderKey, this.options.indexedDB) : await openIndexStore(this.options.folderKey);
+            // The pinned core's SemanticIndex only uses id, dims and the weight hash, not modelType.
+            this.semantic = await SemanticIndex.open({ embedder: this.options.embedder, store, spec: this.spec, settings, ...(this.options.centring ? { centring: this.options.centring } : {}) });
+            return true;
+        }
+        const files = await storedModel(this.wasmSpec(), await this.modelStore());
         if (!files)
             return false;
         if (!this.options.embedWasm)
@@ -73,7 +94,6 @@ export class SemanticAtlas {
             throw new Error('The embedding worker needs the bytes of embed.wasm');
         const worker = (this.options.workers?.embed ?? defaultWorkers.embed)();
         const client = new EmbeddingClient(worker);
-        const settings = { titleWeight: 0.2, maxChunkTokens: 256, overlapTokens: 32, minTokens: 8, includeCode: false, ...this.options.settings };
         const weights = files.weights;
         await client.init({
             embedWasm: copy(embedWasm),
@@ -87,7 +107,7 @@ export class SemanticAtlas {
         }, [weights.buffer]);
         this.embedClient = client;
         const store = this.options.indexedDB ? await openIndexStore(this.options.folderKey, this.options.indexedDB) : await openIndexStore(this.options.folderKey);
-        this.semantic = await SemanticIndex.open({ embedder: client, store, spec: this.spec, settings });
+        this.semantic = await SemanticIndex.open({ embedder: client, store, spec: this.wasmSpec(), settings, ...(this.options.centring ? { centring: this.options.centring } : {}) });
         return true;
     }
     /** Deletes this folder's index, and the model too when `model` is true. */

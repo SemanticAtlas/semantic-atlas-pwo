@@ -1,1 +1,1 @@
-{"version":3,"file":"embed.worker.d.ts","sourceRoot":"","sources":["../../src/workers/embed.worker.ts"],"names":[],"mappings":"AAAA,mFAAmF;AACnF,OAAO,kCAAkC,CAAC"}
+{"version":3,"file":"embed.worker.d.ts","sourceRoot":"","sources":["../../../../home/scelles-admin/git/github/s-celles/semantic-atlas-pwo/src/workers/embed.worker.ts"],"names":[],"mappings":"AAAA,mFAAmF;AACnF,OAAO,kCAAkC,CAAC"}
