@@ -28,7 +28,7 @@ An application can instead supply its own embedder and matching model spec. This
 ## Installation
 
 ```json
-"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.7.0"
+"@semanticatlas/pwo": "github:SemanticAtlas/semantic-atlas-pwo#pwo-dist-v0.7.1"
 ```
 
 ## Development
