@@ -6,7 +6,7 @@
 
 ## Elements
 
-The reusable implementations live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web); PWO 0.7.0 re-exports web 0.6.0, including timeline, discovery, statistics, reviewed-research, landscape helpers and 3D display/orientation controls. See the [web API](https://github.com/SemanticAtlas/semantic-atlas-web/blob/main/docs/API.md) and its parity inventory for exact contracts and host responsibilities. Both use core 0.21.0; check the resolved tree to avoid duplicate, incompatible core instances.
+The reusable implementations live in [@semanticatlas/web](https://github.com/SemanticAtlas/semantic-atlas-web); PWO 0.7.1 re-exports web 0.6.1, including timeline, discovery, statistics, reviewed-research, landscape helpers and 3D display/orientation controls. See the [web API](https://github.com/SemanticAtlas/semantic-atlas-web/blob/main/docs/API.md) and its parity inventory for exact contracts and host responsibilities. Both use core 0.21.1; check the resolved tree to avoid duplicate, incompatible core instances. The quality neighbourhood adjusts to vault size, including when quality evaluation uses a small sample of query points.
 
 `define({ prefix = 'sa', registry = customElements, Base = HTMLElement })` defines `<prefix>-relations`, `<prefix>-map`, `<prefix>-explorer` and `<prefix>-space`. Nothing is defined on import. Data, labels and options are **properties** (not attributes). Events are `CustomEvent`s that bubble and cross the shadow root:
 

@@ -15,6 +15,19 @@ const notes = ids.map((id) => ({ id, title: `${id.split('/')[0]} note ${id.split
 const input = (id: string, text: string): NoteInput => ({ id, title: id, aliases: [], folder: '', tags: [], dates: {}, properties: {}, text, sections: [{ kind: 'paragraph', start: 0, end: text.length }], linkSpans: [] });
 
 describe('createSemanticAtlas', () => {
+	it('projects a 13-note vault in 3D without an invalid quality neighbourhood', async () => {
+		const { spec, files } = tinySpec();
+		const atlas = createSemanticAtlas({ engineWasm, embedWasm: new Uint8Array(8), folderKey: 'small-projection', indexedDB: new IDBFactory(), spec, workers: { analysis: analysisWorker, embed: embedWorker } });
+		try {
+			await atlas.installModel({ type: 'files', files: Object.values(files).map((bytes) => ({ bytes })) });
+			expect(await atlas.loadModel()).toBe(true);
+			await atlas.update(ids.slice(0, 13).map((id) => input(id, `Note about ${id}`)));
+			const projection = await atlas.project('umap', { dims: 3 });
+			expect(projection.x).toHaveLength(13);
+			expect(projection.quality.k).toBe(8);
+			expect(projection.quality.evaluated).toBe(13);
+		} finally { atlas.dispose(); }
+	});
 	it('uses an explicitly supplied embedder without downloading a model or starting an embedding worker', async () => {
 		const { spec } = tinySpec();
 		let calls = 0;
