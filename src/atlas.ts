@@ -20,6 +20,7 @@ import {
 	type AnalysisWorkerLike,
 	type Atlas,
 	type EdgeInput,
+	type Embedder,
 	type IndexHit,
 	type ModelSpec,
 	type AxisInput,
@@ -38,6 +39,9 @@ import { installModel, storedModel, type ModelSource, type Progress } from './mo
 
 /** WebAssembly bytes or module, or a function of the host that gives them (on first use). */
 export type WasmSource = BufferSource | WebAssembly.Module | (() => Promise<BufferSource | WebAssembly.Module>);
+
+/** Also accepts Clipstral metadata with a host-owned backend; the pinned core predates it. */
+export type HostModelSpec = Omit<ModelSpec, 'modelType'> & { modelType: ModelSpec['modelType'] | 'mistral_contrastive' };
 
 export interface AtlasOptions {
 	/** @semanticatlas/engine's engine.wasm (analysis, projections, physics, link graph). */
@@ -60,7 +64,11 @@ export interface AtlasOptions {
 	 */
 	threads?: { helpers: number; workerType?: 'classic' | 'module' };
 	/** Model: one of `MODELS` (default granite-r2-q8_0; `MODELS['qwen3-0.6b-q8_0']` is slower, better, computers only), or a spec of one's own for tests. */
-	spec?: ModelSpec;
+	spec?: HostModelSpec;
+	/** Optional host-owned embedder. An explicit matching spec and passage settings are required. */
+	embedder?: Embedder;
+	/** Centring for the semantic index (default: language). */
+	centring?: 'language' | 'none';
 }
 
 /** What the analysis needs of each note besides its vector. */
@@ -91,7 +99,7 @@ function bytesOf(source: WasmSource): Promise<BufferSource | WebAssembly.Module>
 }
 
 export class SemanticAtlas {
-	readonly spec: ModelSpec;
+	readonly spec: HostModelSpec;
 	private relationsAtlas: Promise<Atlas> | null = null;
 	private analysisClient: AnalysisClient | null = null;
 	private embedClient: EmbeddingClient | null = null;
@@ -99,7 +107,15 @@ export class SemanticAtlas {
 	private models: ModelStore | null = null;
 
 	constructor(private readonly options: AtlasOptions) {
+		if (options.embedder && !options.spec) throw new Error('An external embedder requires an explicit model spec');
 		this.spec = options.spec ?? MODELS[DEFAULT_MODEL];
+		if (this.spec.modelType === 'mistral_contrastive' && !options.embedder) throw new Error('Clipstral requires an external embedder');
+	}
+
+	private wasmSpec(): ModelSpec {
+		const modelType = this.spec.modelType;
+		if (modelType === 'mistral_contrastive') throw new Error('Clipstral cannot run in the WASM embedder');
+		return { ...this.spec, modelType };
 	}
 
 	/** The engine for `<sa-relations>` (`element.atlas = await atlas.relations()`). */
@@ -126,27 +142,35 @@ export class SemanticAtlas {
 
 	// ---- model ---------------------------------------------------------------------------------
 
-	/** The model's files are on the device. */
+	/** The model's files are on the device, or the host has supplied an embedder. */
 	async modelInstalled(): Promise<boolean> {
-		return (await storedModel(this.spec, await this.modelStore())) !== null;
+		if (this.options.embedder) return true;
+		return (await storedModel(this.wasmSpec(), await this.modelStore())) !== null;
 	}
 
 	/** Gets, checks (SHA-256) and keeps the model's files. Call it only after the user agreed. */
 	async installModel(source: ModelSource, onProgress?: Progress): Promise<void> {
-		await installModel(this.spec, await this.modelStore(), source, onProgress);
+		if (this.options.embedder) throw new Error('The external embedder is managed by the host, not installModel');
+		await installModel(this.wasmSpec(), await this.modelStore(), source, onProgress);
 	}
 
 	/** Starts the embedding worker with the stored model and opens the index; false without the model. */
 	async loadModel(): Promise<boolean> {
 		if (this.semantic) return true;
-		const files = await storedModel(this.spec, await this.modelStore());
+		const settings = { titleWeight: 0.2, maxChunkTokens: 256, overlapTokens: 32, minTokens: 8, includeCode: false, ...this.options.settings };
+		if (this.options.embedder) {
+			const store = this.options.indexedDB ? await openIndexStore(this.options.folderKey, this.options.indexedDB) : await openIndexStore(this.options.folderKey);
+			// The pinned core's SemanticIndex only uses id, dims and the weight hash, not modelType.
+			this.semantic = await SemanticIndex.open({ embedder: this.options.embedder, store, spec: this.spec as ModelSpec, settings, ...(this.options.centring ? { centring: this.options.centring } : {}) });
+			return true;
+		}
+		const files = await storedModel(this.wasmSpec(), await this.modelStore());
 		if (!files) return false;
 		if (!this.options.embedWasm) throw new Error('embedWasm is needed to use the model');
 		const embedWasm = await bytesOf(this.options.embedWasm);
 		if (embedWasm instanceof WebAssembly.Module) throw new Error('The embedding worker needs the bytes of embed.wasm');
 		const worker = (this.options.workers?.embed ?? defaultWorkers.embed)();
 		const client = new EmbeddingClient(worker);
-		const settings = { titleWeight: 0.2, maxChunkTokens: 256, overlapTokens: 32, minTokens: 8, includeCode: false, ...this.options.settings };
 		const weights = files.weights;
 		await client.init(
 			{
@@ -163,7 +187,7 @@ export class SemanticAtlas {
 		);
 		this.embedClient = client;
 		const store = this.options.indexedDB ? await openIndexStore(this.options.folderKey, this.options.indexedDB) : await openIndexStore(this.options.folderKey);
-		this.semantic = await SemanticIndex.open({ embedder: client, store, spec: this.spec, settings });
+		this.semantic = await SemanticIndex.open({ embedder: client, store, spec: this.wasmSpec(), settings, ...(this.options.centring ? { centring: this.options.centring } : {}) });
 		return true;
 	}
 

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import type { NoteInput, EdgeInput } from '@semanticatlas/core';
+import type { NoteInput, EdgeInput, Embedder } from '@semanticatlas/core';
 import { createSemanticAtlas } from '../src/atlas';
 import { analysisWorker, embedWorker, engineWasm, tinySpec } from './helpers';
 
@@ -15,6 +15,38 @@ const notes = ids.map((id) => ({ id, title: `${id.split('/')[0]} note ${id.split
 const input = (id: string, text: string): NoteInput => ({ id, title: id, aliases: [], folder: '', tags: [], dates: {}, properties: {}, text, sections: [{ kind: 'paragraph', start: 0, end: text.length }], linkSpans: [] });
 
 describe('createSemanticAtlas', () => {
+	it('uses an explicitly supplied embedder without downloading a model or starting an embedding worker', async () => {
+		const { spec } = tinySpec();
+		let calls = 0;
+		const embedder: Embedder = {
+			async embedQuery(text) {
+				calls++;
+				return new Float32Array(text.includes('jazz') ? [1, 0] : [0, 1]);
+			},
+			async embedNotes(items, onNote) {
+				for (const item of items) {
+					const vector = await this.embedQuery(item.text);
+					onNote({ id: item.id, vector, chunks: [{ start: 0, end: item.text.length, headings: [], tokens: 1, vector }], truncatedChunks: 0 });
+				}
+			},
+		};
+		const atlas = createSemanticAtlas({
+			engineWasm, folderKey: 'external', indexedDB: new IDBFactory(), spec: { ...spec, dims: 2, modelType: 'mistral_contrastive' }, embedder,
+			workers: { embed: () => { throw new Error('embedding worker should not start'); } },
+		});
+		expect(await atlas.modelInstalled()).toBe(true);
+		await expect(atlas.installModel({ type: 'files', files: [] })).rejects.toThrow(/external/i);
+		expect(await atlas.loadModel()).toBe(true);
+		const texts = [input('jazz', 'jazz music'), input('bread', 'bread baking')];
+		expect(await atlas.update(texts)).toEqual({ embedded: 2, unchanged: 0 });
+		expect(await atlas.update(texts)).toEqual({ embedded: 0, unchanged: 2 });
+		expect((await atlas.search('jazz', 2))[0]?.id).toBe('jazz');
+		expect(calls).toBe(3);
+		atlas.dispose();
+		expect(() => createSemanticAtlas({ engineWasm, folderKey: 'missing-spec', embedder })).toThrow(/spec/i);
+		expect(() => createSemanticAtlas({ engineWasm, folderKey: 'no-backend', spec: { ...spec, modelType: 'mistral_contrastive' } })).toThrow(/external embedder/i);
+	});
+
 	it('analyses by the links without the model', async () => {
 		const atlas = createSemanticAtlas({ engineWasm, folderKey: 'f1', indexedDB: new IDBFactory(), workers: { analysis: analysisWorker } });
 		expect(atlas.indexReady).toBe(false);

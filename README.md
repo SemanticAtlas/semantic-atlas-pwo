@@ -23,6 +23,8 @@ const result = await atlas.analyze({ notes, links }); // by the links until the 
 
 See [docs/API.md](docs/API.md) for the elements, the facade, the model installation and the events.
 
+An application can instead supply its own embedder and matching model spec. This enables an experimental desktop Clipstral backend supplied by the core; it is not a built-in browser model or a PWO application setting.
+
 ## Installation
 
 ```json

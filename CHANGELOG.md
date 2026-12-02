@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The facade accepts a host-owned embedder and matching model spec, including experimental Clipstral, without downloading a model or starting an embedding worker. The host manages consent, passage settings and backend lifetime.
+- The facade can disable language centring with `centring: 'none'`.
+
 ## [0.6.0] - 2026-12-01
 
 ### Changed
