@@ -24,6 +24,8 @@ import {
 	type IndexHit,
 	type ModelSpec,
 	type PassageItem,
+	type PassageHit,
+	type SectionItem,
 	type AxisInput,
 	type AxisScores,
 	type ModelStore,
@@ -85,8 +87,11 @@ export interface AnalysisNote {
 	text?: string;
 }
 
-/** Unit of an analysis or a map: notes, or the passages the model embedded (see `passages()`). */
-export type AtlasLevel = 'notes' | 'passages';
+/**
+ * Unit of an analysis or a map: notes; sections (the passages of a note under one heading path,
+ * see `sections()`); or the passages the model embedded (see `passages()`).
+ */
+export type AtlasLevel = 'notes' | 'sections' | 'passages';
 
 export interface AnalyzeInput {
 	notes: readonly AnalysisNote[];
@@ -243,8 +248,8 @@ export class SemanticAtlas {
 		return this.index().scoreAxes(axes, options);
 	}
 
-	/** Notes ranked by their cosine with a free text, with centiles among all the notes of this folder. */
-	async scoreText(text: string, options: { ids?: readonly string[] } = {}): Promise<{ hits: { id: string; score: number; centile: number }[]; missing: string[] }> {
+	/** Notes (or passages, with `level: 'passages'`) ranked by their cosine with a free text, with centiles among all the notes (passages) of this folder. */
+	async scoreText(text: string, options: { ids?: readonly string[]; level?: 'notes' | 'passages' } = {}): Promise<{ hits: { id: string; score: number; centile: number }[]; missing: string[] }> {
 		return this.index().scoreText(text, options);
 	}
 
@@ -268,9 +273,9 @@ export class SemanticAtlas {
 			return n?.text === undefined ? d : { ...d, text: n.text };
 		};
 		const seed = options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution };
-		if (options.level === 'passages') {
-			// Passages of the index: their own vectors, the note's title and tags, their headings and text.
-			const { ids, passages, vectors, dims } = this.index().passageVectors();
+		if (options.level === 'passages' || options.level === 'sections') {
+			// Passages (or sections) of the index: their own vectors, the note's title and tags, their headings and text.
+			const { ids, passages, vectors, dims } = options.level === 'passages' ? this.index().passageVectors() : this.sectionUnits();
 			const docs = passages.map((p) => {
 				const n = byId.get(p.note);
 				const d = { title: n?.title ?? p.note, headings: p.headings, tags: n?.tags ?? [] };
@@ -298,9 +303,34 @@ export class SemanticAtlas {
 		return this.index().passageVectors(options).passages;
 	}
 
+	/**
+	 * The sections of the indexed notes (or of `notes`): the consecutive passages of a note under
+	 * one heading path, `{ id: 'note#s<k>', note, index, start, end, headings, passages }`.
+	 * `analyze` and `project` with `level: 'sections'` use them, from the same index.
+	 */
+	sections(options: { notes?: readonly string[] } = {}): SectionItem[] {
+		return this.index().sectionVectors(options).sections;
+	}
+
+	/** Closest passages to a passage (`note#k`), with centiles; `otherNotes` keeps only other notes' passages. */
+	relatedPassages(id: string, k = 10, options: { otherNotes?: boolean; minCentile?: number } = {}): PassageHit[] {
+		return this.index().relatedPassages(id, k, options);
+	}
+
+	private sectionUnits(): { ids: string[]; passages: SectionItem[]; vectors: Float32Array; dims: number } {
+		const { ids, sections, vectors, dims } = this.index().sectionVectors();
+		return { ids, passages: sections, vectors, dims };
+	}
+
+	private vectorsOf(level: AtlasLevel | undefined): { ids: string[]; vectors: Float32Array; dims: number } {
+		if (level === 'passages') return this.index().passageVectors();
+		if (level === 'sections') return this.index().sectionVectors();
+		return this.index().noteVectors();
+	}
+
 	/** Ids of the indexed notes (sorted), or of their passages, in the order used by `project`. */
 	indexedIds(options: { level?: AtlasLevel } = {}): string[] {
-		return options.level === 'passages' ? this.index().passageVectors().ids : this.index().noteVectors().ids;
+		return this.vectorsOf(options.level).ids;
 	}
 
 	/**
@@ -308,7 +338,7 @@ export class SemanticAtlas {
 	 * the note of the point `(x[i], y[i], z[i])`.
 	 */
 	async project(method: ProjectionMethod, options: { dims?: 2 | 3; previous?: ReadonlyMap<string, readonly number[]>; level?: AtlasLevel } = {}): Promise<ProjectionResult & { ids: string[] }> {
-		const { ids, vectors, dims } = options.level === 'passages' ? this.index().passageVectors() : this.index().noteVectors();
+		const { ids, vectors, dims } = this.vectorsOf(options.level);
 		const client = await this.analysis();
 		const opts: Parameters<AnalysisClient['project']>[1] = { method, seed: 1, dims: options.dims ?? 2 };
 		if (options.previous) opts.previous = options.previous;

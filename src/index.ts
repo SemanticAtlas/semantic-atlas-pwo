@@ -39,6 +39,8 @@ export {
 	type SpaceLabels,
 	type RelationsData,
 	type PassageItem,
+	type PassageHit,
+	type SectionItem,
 	type ViewState,
 	type ViewKind,
 	type Camera2DState,

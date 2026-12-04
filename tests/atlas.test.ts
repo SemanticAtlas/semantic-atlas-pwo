@@ -161,4 +161,30 @@ describe('createSemanticAtlas', () => {
 		expect(embed.embedded.length).toBe(embedded);
 		atlas.dispose();
 	});
+
+	it('gives sections, neighbouring passages and passages scored against a text, and passes the passage boundary', async () => {
+		const { spec, files } = tinySpec();
+		const embed = embedWorker();
+		const atlas = createSemanticAtlas({ engineWasm, embedWasm: new Uint8Array(8), folderKey: 'f6', indexedDB: new IDBFactory(), spec, settings: { passageBoundary: 'section' }, workers: { analysis: analysisWorker, embed: () => embed } });
+		await atlas.installModel({ type: 'files', files: [{ bytes: files.weights }, { bytes: files.tokenizer }, { bytes: files.config }] });
+		await atlas.loadModel();
+		expect((embed.inits.at(-1)?.chunk as { boundary?: string } | undefined)?.boundary).toBe('section');
+		const texts = ids.map((id) => input(id, `${id.split('/')[0]} ${id.split('/')[0]} words`));
+		await atlas.update(texts);
+		const sections = atlas.sections();
+		expect(sections).toHaveLength(ids.length);
+		expect(sections[0]).toMatchObject({ id: `${sections[0]!.note}#s0`, passages: [`${sections[0]!.note}#0`] });
+		expect(atlas.indexedIds({ level: 'sections' })).toEqual(sections.map((x) => x.id));
+		const r = await atlas.analyze({ notes: texts.map((t) => ({ id: t.id, title: t.title, text: t.text })), links }, undefined, { level: 'sections' });
+		expect([...r.notes.keys()].sort()).toEqual(sections.map((x) => x.id).sort());
+		expect((await atlas.project('pacmap', { level: 'sections' })).ids).toHaveLength(sections.length);
+		const near = atlas.relatedPassages('jazz/0.md#0', 3, { otherNotes: true });
+		expect(near).toHaveLength(3);
+		expect(near.every((h) => h.passage.note !== 'jazz/0.md')).toBe(true);
+		expect(near[0]!.passage.note.startsWith('jazz/')).toBe(true);
+		const text = await atlas.scoreText('bread bread', { level: 'passages' });
+		expect(text.hits[0]!.id.startsWith('bread/')).toBe(true);
+		expect(text.hits[0]!.id).toMatch(/#0$/);
+		atlas.dispose();
+	});
 });
