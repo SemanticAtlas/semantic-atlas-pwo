@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import type { NoteInput, EdgeInput, Embedder } from '@semanticatlas/core';
+import { passageNote } from '../src/index';
 import { createSemanticAtlas } from '../src/atlas';
 import { analysisWorker, embedWorker, engineWasm, tinySpec } from './helpers';
 
@@ -134,6 +135,30 @@ describe('createSemanticAtlas', () => {
 		const text = await atlas.scoreText('bread bread', { ids: ['bread/2.md', 'jazz/2.md'] });
 		expect(text.hits.map((h) => h.id)).toHaveLength(2);
 		expect(text.hits[0]!.score).toBeGreaterThanOrEqual(text.hits[1]!.score);
+		atlas.dispose();
+	});
+
+	it('analyses and maps the passages rather than the notes, without embedding again', async () => {
+		const { spec, files } = tinySpec();
+		const embed = embedWorker();
+		const atlas = createSemanticAtlas({ engineWasm, embedWasm: new Uint8Array(8), folderKey: 'f5', indexedDB: new IDBFactory(), spec, workers: { analysis: analysisWorker, embed: () => embed } });
+		await atlas.installModel({ type: 'files', files: [{ bytes: files.weights }, { bytes: files.tokenizer }, { bytes: files.config }] });
+		await atlas.loadModel();
+		const texts = ids.map((id) => input(id, `${id.split('/')[0]} ${id.split('/')[0]} words`));
+		await atlas.update(texts);
+		const embedded = embed.embedded.length;
+		const passages = atlas.passages();
+		expect(passages).toHaveLength(ids.length);
+		expect(passages[0]).toMatchObject({ id: `${passages[0]!.note}#0`, index: 0, start: 0 });
+		expect(atlas.indexedIds({ level: 'passages' })).toEqual(passages.map((p) => p.id));
+		const r = await atlas.analyze({ notes: texts.map((t) => ({ id: t.id, title: t.title, text: t.text })), links }, undefined, { level: 'passages' });
+		expect(r.mode).toBe('meaning');
+		expect([...r.notes.keys()].sort()).toEqual(passages.map((p) => p.id).sort());
+		const p = await atlas.project('pacmap', { level: 'passages' });
+		expect([...p.ids].sort()).toEqual(passages.map((x) => x.id).sort());
+		expect(atlas.passages({ notes: ['jazz/1.md'] }).map((x) => x.note)).toEqual(['jazz/1.md']);
+		expect(passageNote(passages[3]!.id)).toBe(passages[3]!.note);
+		expect(embed.embedded.length).toBe(embedded);
 		atlas.dispose();
 	});
 });

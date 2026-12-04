@@ -23,6 +23,7 @@ import {
 	type Embedder,
 	type IndexHit,
 	type ModelSpec,
+	type PassageItem,
 	type AxisInput,
 	type AxisScores,
 	type ModelStore,
@@ -77,9 +78,15 @@ export interface AnalysisNote {
 	title: string;
 	headings?: string[];
 	tags?: string[];
-	/** Start of the text, for names (optional). */
+	/**
+	 * Text for names (optional): its start is enough for notes. For `level: 'passages'`, give the
+	 * whole text given to `update` (the passages are ranges of it).
+	 */
 	text?: string;
 }
+
+/** Unit of an analysis or a map: notes, or the passages the model embedded (see `passages()`). */
+export type AtlasLevel = 'notes' | 'passages';
 
 export interface AnalyzeInput {
 	notes: readonly AnalysisNote[];
@@ -252,7 +259,7 @@ export class SemanticAtlas {
 	 * Clusters, names, roles, map, suggested links: by meaning when the model is loaded and at
 	 * least 10 notes are indexed, by the links otherwise (`result.mode`).
 	 */
-	async analyze(input: AnalyzeInput, previous?: PreviousAnalysis, options: { resolution?: number } = {}): Promise<AnalysisResult> {
+	async analyze(input: AnalyzeInput, previous?: PreviousAnalysis, options: { resolution?: number; level?: AtlasLevel } = {}): Promise<AnalysisResult> {
 		const client = await this.analysis();
 		const byId = new Map(input.notes.map((n) => [n.id, n]));
 		const doc = (id: string): { title: string; headings: string[]; tags: string[]; text?: string } => {
@@ -260,31 +267,48 @@ export class SemanticAtlas {
 			const d = { title: n?.title ?? id, headings: n?.headings ?? [], tags: n?.tags ?? [] };
 			return n?.text === undefined ? d : { ...d, text: n.text };
 		};
+		const seed = options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution };
+		if (options.level === 'passages') {
+			// Passages of the index: their own vectors, the note's title and tags, their headings and text.
+			const { ids, passages, vectors, dims } = this.index().passageVectors();
+			const docs = passages.map((p) => {
+				const n = byId.get(p.note);
+				const d = { title: n?.title ?? p.note, headings: p.headings, tags: n?.tags ?? [] };
+				return n?.text === undefined ? d : { ...d, text: n.text.slice(p.start, p.end) };
+			});
+			const { result } = await client.analyze({ ids, vectors, dims, docs, links: [], tags: docs.map((d) => d.tags) }, seed, previous);
+			return result;
+		}
 		if (this.semantic && this.semantic.size >= 10) {
 			const { ids, vectors, dims } = this.semantic.noteVectors();
-			const { result } = await client.analyze(
-				{ ids, vectors, dims, docs: ids.map(doc), links: input.links, tags: ids.map((id) => byId.get(id)?.tags ?? []) },
-				options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution },
-				previous,
-			);
+			const { result } = await client.analyze({ ids, vectors, dims, docs: ids.map(doc), links: input.links, tags: ids.map((id) => byId.get(id)?.tags ?? []) }, seed, previous);
 			return result;
 		}
 		const ids = input.notes.map((n) => n.id);
-		const { result } = await client.analyzeLinks({ ids, docs: ids.map(doc), links: input.links }, options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution }, previous);
+		const { result } = await client.analyzeLinks({ ids, docs: ids.map(doc), links: input.links }, seed, previous);
 		return result;
 	}
 
-	/** Ids of the indexed notes (sorted), in the order used by `project`. */
-	indexedIds(): string[] {
-		return this.index().noteVectors().ids;
+	/**
+	 * The passages of the indexed notes (or of `notes`), sorted by note then order: id
+	 * (`note#k`), note, order, character range of the text given to `update`, headings. They are
+	 * the units the model embedded; `analyze` and `project` with `level: 'passages'` use them.
+	 */
+	passages(options: { notes?: readonly string[] } = {}): PassageItem[] {
+		return this.index().passageVectors(options).passages;
+	}
+
+	/** Ids of the indexed notes (sorted), or of their passages, in the order used by `project`. */
+	indexedIds(options: { level?: AtlasLevel } = {}): string[] {
+		return options.level === 'passages' ? this.index().passageVectors().ids : this.index().noteVectors().ids;
 	}
 
 	/**
 	 * A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. `ids[i]` is
 	 * the note of the point `(x[i], y[i], z[i])`.
 	 */
-	async project(method: ProjectionMethod, options: { dims?: 2 | 3; previous?: ReadonlyMap<string, readonly number[]> } = {}): Promise<ProjectionResult & { ids: string[] }> {
-		const { ids, vectors, dims } = this.index().noteVectors();
+	async project(method: ProjectionMethod, options: { dims?: 2 | 3; previous?: ReadonlyMap<string, readonly number[]>; level?: AtlasLevel } = {}): Promise<ProjectionResult & { ids: string[] }> {
+		const { ids, vectors, dims } = options.level === 'passages' ? this.index().passageVectors() : this.index().noteVectors();
 		const client = await this.analysis();
 		const opts: Parameters<AnalysisClient['project']>[1] = { method, seed: 1, dims: options.dims ?? 2 };
 		if (options.previous) opts.previous = options.previous;

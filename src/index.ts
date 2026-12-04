@@ -6,7 +6,7 @@
  */
 export { define, supportsSpace, deviceHint, type DeviceHint, type MapElement, type ExplorerElement, type SpaceElement } from '@semanticatlas/web';
 export * from '@semanticatlas/web';
-export { createSemanticAtlas, SemanticAtlas, type AtlasOptions, type AnalyzeInput, type AnalysisNote, type WasmSource, type HostModelSpec } from './atlas.js';
+export { createSemanticAtlas, SemanticAtlas, type AtlasLevel, type AtlasOptions, type AnalyzeInput, type AnalysisNote, type WasmSource, type HostModelSpec } from './atlas.js';
 export { installModel, storedModel, type ModelSource, type ManifestFile, type Progress, type AssetKey } from './model.js';
 export {
 	MAP_CSS,
@@ -19,6 +19,8 @@ export {
 	numericColours,
 	sizes,
 	colourOf,
+	passageId,
+	passageNote,
 	ViewStateError,
 	AxisError,
 	driftStep,
@@ -36,6 +38,7 @@ export {
 	type SpaceData,
 	type SpaceLabels,
 	type RelationsData,
+	type PassageItem,
 	type ViewState,
 	type ViewKind,
 	type Camera2DState,
