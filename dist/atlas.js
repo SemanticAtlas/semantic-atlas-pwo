@@ -148,7 +148,7 @@ export class SemanticAtlas {
     async scoreAxes(axes, options = {}) {
         return this.index().scoreAxes(axes, options);
     }
-    /** Notes ranked by their cosine with a free text, with centiles among all the notes of this folder. */
+    /** Notes (or passages, with `level: 'passages'`) ranked by their cosine with a free text, with centiles among all the notes (passages) of this folder. */
     async scoreText(text, options = {}) {
         return this.index().scoreText(text, options);
     }
@@ -170,9 +170,9 @@ export class SemanticAtlas {
             return n?.text === undefined ? d : { ...d, text: n.text };
         };
         const seed = options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution };
-        if (options.level === 'passages') {
-            // Passages of the index: their own vectors, the note's title and tags, their headings and text.
-            const { ids, passages, vectors, dims } = this.index().passageVectors();
+        if (options.level === 'passages' || options.level === 'sections') {
+            // Passages (or sections) of the index: their own vectors, the note's title and tags, their headings and text.
+            const { ids, passages, vectors, dims } = options.level === 'passages' ? this.index().passageVectors() : this.sectionUnits();
             const docs = passages.map((p) => {
                 const n = byId.get(p.note);
                 const d = { title: n?.title ?? p.note, headings: p.headings, tags: n?.tags ?? [] };
@@ -198,16 +198,39 @@ export class SemanticAtlas {
     passages(options = {}) {
         return this.index().passageVectors(options).passages;
     }
+    /**
+     * The sections of the indexed notes (or of `notes`): the consecutive passages of a note under
+     * one heading path, `{ id: 'note#s<k>', note, index, start, end, headings, passages }`.
+     * `analyze` and `project` with `level: 'sections'` use them, from the same index.
+     */
+    sections(options = {}) {
+        return this.index().sectionVectors(options).sections;
+    }
+    /** Closest passages to a passage (`note#k`), with centiles; `otherNotes` keeps only other notes' passages. */
+    relatedPassages(id, k = 10, options = {}) {
+        return this.index().relatedPassages(id, k, options);
+    }
+    sectionUnits() {
+        const { ids, sections, vectors, dims } = this.index().sectionVectors();
+        return { ids, passages: sections, vectors, dims };
+    }
+    vectorsOf(level) {
+        if (level === 'passages')
+            return this.index().passageVectors();
+        if (level === 'sections')
+            return this.index().sectionVectors();
+        return this.index().noteVectors();
+    }
     /** Ids of the indexed notes (sorted), or of their passages, in the order used by `project`. */
     indexedIds(options = {}) {
-        return options.level === 'passages' ? this.index().passageVectors().ids : this.index().noteVectors().ids;
+        return this.vectorsOf(options.level).ids;
     }
     /**
      * A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. `ids[i]` is
      * the note of the point `(x[i], y[i], z[i])`.
      */
     async project(method, options = {}) {
-        const { ids, vectors, dims } = options.level === 'passages' ? this.index().passageVectors() : this.index().noteVectors();
+        const { ids, vectors, dims } = this.vectorsOf(options.level);
         const client = await this.analysis();
         const opts = { method, seed: 1, dims: options.dims ?? 2 };
         if (options.previous)

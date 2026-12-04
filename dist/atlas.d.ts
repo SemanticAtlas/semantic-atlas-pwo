@@ -4,7 +4,7 @@
  * is there, by the links otherwise), projections and the structure report. It makes no network
  * request: WebAssembly modules, model files and workers come from the host.
  */
-import { PhysicsClient, type AnalysisResult, type AnalysisWorkerLike, type Atlas, type EdgeInput, type Embedder, type IndexHit, type ModelSpec, type PassageItem, type AxisInput, type AxisScores, type NoteInput, type PhysicsWorkerLike, type PreviousAnalysis, type ProjectionMethod, type ProjectionResult, type SemanticIndexSettings, type StructureReport, type WorkerLike } from '@semanticatlas/core';
+import { PhysicsClient, type AnalysisResult, type AnalysisWorkerLike, type Atlas, type EdgeInput, type Embedder, type IndexHit, type ModelSpec, type PassageItem, type PassageHit, type SectionItem, type AxisInput, type AxisScores, type NoteInput, type PhysicsWorkerLike, type PreviousAnalysis, type ProjectionMethod, type ProjectionResult, type SemanticIndexSettings, type StructureReport, type WorkerLike } from '@semanticatlas/core';
 import { type ModelSource, type Progress } from './model.js';
 /** WebAssembly bytes or module, or a function of the host that gives them (on first use). */
 export type WasmSource = BufferSource | WebAssembly.Module | (() => Promise<BufferSource | WebAssembly.Module>);
@@ -58,8 +58,11 @@ export interface AnalysisNote {
      */
     text?: string;
 }
-/** Unit of an analysis or a map: notes, or the passages the model embedded (see `passages()`). */
-export type AtlasLevel = 'notes' | 'passages';
+/**
+ * Unit of an analysis or a map: notes; sections (the passages of a note under one heading path,
+ * see `sections()`); or the passages the model embedded (see `passages()`).
+ */
+export type AtlasLevel = 'notes' | 'sections' | 'passages';
 export interface AnalyzeInput {
     notes: readonly AnalysisNote[];
     links: EdgeInput[];
@@ -107,9 +110,10 @@ export declare class SemanticAtlas {
     scoreAxes(axes: readonly AxisInput[], options?: {
         ids?: readonly string[];
     }): Promise<AxisScores>;
-    /** Notes ranked by their cosine with a free text, with centiles among all the notes of this folder. */
+    /** Notes (or passages, with `level: 'passages'`) ranked by their cosine with a free text, with centiles among all the notes (passages) of this folder. */
     scoreText(text: string, options?: {
         ids?: readonly string[];
+        level?: 'notes' | 'passages';
     }): Promise<{
         hits: {
             id: string;
@@ -138,6 +142,21 @@ export declare class SemanticAtlas {
     passages(options?: {
         notes?: readonly string[];
     }): PassageItem[];
+    /**
+     * The sections of the indexed notes (or of `notes`): the consecutive passages of a note under
+     * one heading path, `{ id: 'note#s<k>', note, index, start, end, headings, passages }`.
+     * `analyze` and `project` with `level: 'sections'` use them, from the same index.
+     */
+    sections(options?: {
+        notes?: readonly string[];
+    }): SectionItem[];
+    /** Closest passages to a passage (`note#k`), with centiles; `otherNotes` keeps only other notes' passages. */
+    relatedPassages(id: string, k?: number, options?: {
+        otherNotes?: boolean;
+        minCentile?: number;
+    }): PassageHit[];
+    private sectionUnits;
+    private vectorsOf;
     /** Ids of the indexed notes (sorted), or of their passages, in the order used by `project`. */
     indexedIds(options?: {
         level?: AtlasLevel;

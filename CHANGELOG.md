@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-04
+
+### Added
+
+- Sections level: `analyze`, `project` and `indexedIds` accept `level: 'sections'` (passages grouped by heading path, ids `note#s<k>`); `sections({ notes })` lists them.
+- `relatedPassages(id, k, { otherNotes, minCentile })`: the closest passages, with centiles; `otherNotes` for bridges between documents.
+- `scoreText(text, { level: 'passages' })`: passages ranked against a text.
+- Setting `passageBoundary: 'section'` (in `settings`): a passage never goes across a section.
+- Exported types `SectionItem` and `PassageHit`.
+
+### Changed
+
+- `@semanticatlas/core` 0.23.0: a passage's `start` and `end` span the sections its words come from instead of its whole heading block.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added
@@ -97,7 +111,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Module worker entry files for the analysis, embedding and physics workers.
 - Depends on `@semanticatlas/core` 0.13.1 and `@semanticatlas/engine` 0.6.0.
 
-[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/SemanticAtlas/semantic-atlas-pwo/compare/v0.6.0...v0.7.0
