@@ -61,9 +61,10 @@ const atlas = createSemanticAtlas({
 | `scoreAxes(axes, { ids? })` | each axis `{ id, text?, examples? }` (a free text, example notes, or both): per note the cosine with each axis (`scores`, in the order of `axes`), its `centiles`, the `nearest` axis, `relevance` and `relevanceCentile`; `countByAxis` over the notes returned; `missing` (asked notes without a vector), `axes[k].missingExamples`. Centiles are among **all the notes of the folder**, even when `ids` asks for some, so a filtered matrix keeps its colours. `AxisError` (`axis`) for an axis without any vector or an id given twice. Needs the model |
 | `scoreText(text, { ids? })` | `{ hits: { id, score, centile }[], missing }`, ranked by cosine with the text; centiles among all the notes of the folder. Needs the model |
 | `related(id, k, { minCentile })` | closest notes, with their best passage and their `centile` among random pairs of notes (below about 90, hardly related); `minCentile` leaves out the weaker ones |
-| `analyze({ notes, links }, previous?)` | clusters, names, roles, map, suggested links: by meaning with the model (`mode: 'meaning'`), by the links otherwise (`mode: 'links'`) |
-| `project(method, { dims, previous })` | t-SNE, UMAP or PaCMAP (2D or 3D) with its measured quality; `ids[i]` is the note of the point `(x[i], y[i], z[i])` |
-| `indexedIds()` | ids of the indexed notes, in the order used by `project` |
+| `analyze({ notes, links }, previous?, { level? })` | clusters, names, roles, map, suggested links: by meaning with the model (`mode: 'meaning'`), by the links otherwise (`mode: 'links'`). `level: 'passages'`: the same for the passages (see below) |
+| `project(method, { dims, previous, level? })` | t-SNE, UMAP or PaCMAP (2D or 3D) with its measured quality; `ids[i]` is the note (or passage) of the point `(x[i], y[i], z[i])` |
+| `indexedIds({ level? })` | ids of the indexed notes (or passages), in the order used by `project` |
+| `passages({ notes? })` | the passages the model embedded: `{ id: 'note#k', note, index, start, end, headings }[]`, sorted by note then order |
 | `structure(result, { links, folders, tags })` | links, folders and tags against the clusters; misplaced notes |
 | `physics()` | a physics client (free physics, its own worker) |
 | `clear(model?)` | deletes this folder's index (and the model) |
@@ -96,6 +97,12 @@ Its files are the official ones on Hugging Face at a fixed commit (CORS `*`, ran
 Pass `embedder` and an explicit, matching `spec` to `createSemanticAtlas`, then call `loadModel()`; no model download, model store or embedding worker is used. The host creates, checks and disposes the embedder, keeps its passage settings identical to `settings`, and obtains consent before any private content is sent to another process or service. `modelInstalled()` reports that an embedder was supplied, not whether it is responsive. `installModel()` rejects this configuration. `dispose()` and `clear()` do not close a host-owned backend.
 
 The shared core's experimental Clipstral adapter and desktop Python worker can be supplied this way, with its `CLIPSTRAL_MODEL` spec and optionally `centring: 'none'`. They are not included in the currently pinned core release; a host must explicitly provide a core version containing them. A browser cannot start the Python worker, and the PWO application has no built-in Clipstral setting or image index. See the [core backend guide](https://github.com/SemanticAtlas/semantic-atlas-core/blob/main/src/embed/clipstral-runtime/README.md) for model size, privacy and limitations.
+
+### Atlas of passages
+
+Each note is embedded passage by passage (cut at headings, up to the model's length). With `level: 'passages'`, `analyze`, `project` and `indexedIds` use these passages instead of the notes, with the vectors computed while indexing: nothing is embedded again. A passage id is `passageId(note, k)` (`note#k`); `passageNote(id)` gives the note back; `passages()` gives each passage's character range (`start`, `end`, in the text given to `update`) and headings, to open a document at a passage or find the passage under a cursor, then `centerOn(passageId)` in an element fed with passage points. In `result.notes` the keys are passage ids; `nearDuplicates` are repeated passages, `isolation` the outliers, and the neighbours (`knn`) across notes are the bridges. Give each note's whole text in `notes[i].text` so that cluster names come from the passages' words. Passages have no links between them: suggested links are not evaluated at this level. A note too short to have a passage has none.
+
+Instead of feeding sections and paragraphs as notes, feed the document with its `sections` (headings) to `update`: the passages follow them, and one index serves both levels.
 
 ### Kernel threads
 

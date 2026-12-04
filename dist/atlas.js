@@ -169,25 +169,45 @@ export class SemanticAtlas {
             const d = { title: n?.title ?? id, headings: n?.headings ?? [], tags: n?.tags ?? [] };
             return n?.text === undefined ? d : { ...d, text: n.text };
         };
+        const seed = options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution };
+        if (options.level === 'passages') {
+            // Passages of the index: their own vectors, the note's title and tags, their headings and text.
+            const { ids, passages, vectors, dims } = this.index().passageVectors();
+            const docs = passages.map((p) => {
+                const n = byId.get(p.note);
+                const d = { title: n?.title ?? p.note, headings: p.headings, tags: n?.tags ?? [] };
+                return n?.text === undefined ? d : { ...d, text: n.text.slice(p.start, p.end) };
+            });
+            const { result } = await client.analyze({ ids, vectors, dims, docs, links: [], tags: docs.map((d) => d.tags) }, seed, previous);
+            return result;
+        }
         if (this.semantic && this.semantic.size >= 10) {
             const { ids, vectors, dims } = this.semantic.noteVectors();
-            const { result } = await client.analyze({ ids, vectors, dims, docs: ids.map(doc), links: input.links, tags: ids.map((id) => byId.get(id)?.tags ?? []) }, options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution }, previous);
+            const { result } = await client.analyze({ ids, vectors, dims, docs: ids.map(doc), links: input.links, tags: ids.map((id) => byId.get(id)?.tags ?? []) }, seed, previous);
             return result;
         }
         const ids = input.notes.map((n) => n.id);
-        const { result } = await client.analyzeLinks({ ids, docs: ids.map(doc), links: input.links }, options.resolution === undefined ? { seed: 1 } : { seed: 1, resolution: options.resolution }, previous);
+        const { result } = await client.analyzeLinks({ ids, docs: ids.map(doc), links: input.links }, seed, previous);
         return result;
     }
-    /** Ids of the indexed notes (sorted), in the order used by `project`. */
-    indexedIds() {
-        return this.index().noteVectors().ids;
+    /**
+     * The passages of the indexed notes (or of `notes`), sorted by note then order: id
+     * (`note#k`), note, order, character range of the text given to `update`, headings. They are
+     * the units the model embedded; `analyze` and `project` with `level: 'passages'` use them.
+     */
+    passages(options = {}) {
+        return this.index().passageVectors(options).passages;
+    }
+    /** Ids of the indexed notes (sorted), or of their passages, in the order used by `project`. */
+    indexedIds(options = {}) {
+        return options.level === 'passages' ? this.index().passageVectors().ids : this.index().noteVectors().ids;
     }
     /**
      * A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. `ids[i]` is
      * the note of the point `(x[i], y[i], z[i])`.
      */
     async project(method, options = {}) {
-        const { ids, vectors, dims } = this.index().noteVectors();
+        const { ids, vectors, dims } = options.level === 'passages' ? this.index().passageVectors() : this.index().noteVectors();
         const client = await this.analysis();
         const opts = { method, seed: 1, dims: options.dims ?? 2 };
         if (options.previous)

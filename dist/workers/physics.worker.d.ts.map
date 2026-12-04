@@ -1,1 +1,1 @@
-{"version":3,"file":"physics.worker.d.ts","sourceRoot":"","sources":["../../../../home/scelles-admin/git/github/s-celles/semantic-atlas-pwo/src/workers/physics.worker.ts"],"names":[],"mappings":"AAAA,yEAAyE;AACzE,OAAO,oCAAoC,CAAC"}
+{"version":3,"file":"physics.worker.d.ts","sourceRoot":"","sources":["../../src/workers/physics.worker.ts"],"names":[],"mappings":"AAAA,yEAAyE;AACzE,OAAO,oCAAoC,CAAC"}

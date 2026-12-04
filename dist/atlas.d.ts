@@ -4,7 +4,7 @@
  * is there, by the links otherwise), projections and the structure report. It makes no network
  * request: WebAssembly modules, model files and workers come from the host.
  */
-import { PhysicsClient, type AnalysisResult, type AnalysisWorkerLike, type Atlas, type EdgeInput, type Embedder, type IndexHit, type ModelSpec, type AxisInput, type AxisScores, type NoteInput, type PhysicsWorkerLike, type PreviousAnalysis, type ProjectionMethod, type ProjectionResult, type SemanticIndexSettings, type StructureReport, type WorkerLike } from '@semanticatlas/core';
+import { PhysicsClient, type AnalysisResult, type AnalysisWorkerLike, type Atlas, type EdgeInput, type Embedder, type IndexHit, type ModelSpec, type PassageItem, type AxisInput, type AxisScores, type NoteInput, type PhysicsWorkerLike, type PreviousAnalysis, type ProjectionMethod, type ProjectionResult, type SemanticIndexSettings, type StructureReport, type WorkerLike } from '@semanticatlas/core';
 import { type ModelSource, type Progress } from './model.js';
 /** WebAssembly bytes or module, or a function of the host that gives them (on first use). */
 export type WasmSource = BufferSource | WebAssembly.Module | (() => Promise<BufferSource | WebAssembly.Module>);
@@ -52,9 +52,14 @@ export interface AnalysisNote {
     title: string;
     headings?: string[];
     tags?: string[];
-    /** Start of the text, for names (optional). */
+    /**
+     * Text for names (optional): its start is enough for notes. For `level: 'passages'`, give the
+     * whole text given to `update` (the passages are ranges of it).
+     */
     text?: string;
 }
+/** Unit of an analysis or a map: notes, or the passages the model embedded (see `passages()`). */
+export type AtlasLevel = 'notes' | 'passages';
 export interface AnalyzeInput {
     notes: readonly AnalysisNote[];
     links: EdgeInput[];
@@ -123,9 +128,20 @@ export declare class SemanticAtlas {
      */
     analyze(input: AnalyzeInput, previous?: PreviousAnalysis, options?: {
         resolution?: number;
+        level?: AtlasLevel;
     }): Promise<AnalysisResult>;
-    /** Ids of the indexed notes (sorted), in the order used by `project`. */
-    indexedIds(): string[];
+    /**
+     * The passages of the indexed notes (or of `notes`), sorted by note then order: id
+     * (`note#k`), note, order, character range of the text given to `update`, headings. They are
+     * the units the model embedded; `analyze` and `project` with `level: 'passages'` use them.
+     */
+    passages(options?: {
+        notes?: readonly string[];
+    }): PassageItem[];
+    /** Ids of the indexed notes (sorted), or of their passages, in the order used by `project`. */
+    indexedIds(options?: {
+        level?: AtlasLevel;
+    }): string[];
     /**
      * A t-SNE, UMAP or PaCMAP map of the indexed notes (2D or 3D), with its quality. `ids[i]` is
      * the note of the point `(x[i], y[i], z[i])`.
@@ -133,6 +149,7 @@ export declare class SemanticAtlas {
     project(method: ProjectionMethod, options?: {
         dims?: 2 | 3;
         previous?: ReadonlyMap<string, readonly number[]>;
+        level?: AtlasLevel;
     }): Promise<ProjectionResult & {
         ids: string[];
     }>;
