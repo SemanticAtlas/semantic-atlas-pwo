@@ -52,7 +52,7 @@
 		"semantic-map"
 	],
 	"dependencies": {
-		"@semanticatlas/core": "github:SemanticAtlas/semantic-atlas-core#core-dist-v0.23.0",
+		"@semanticatlas/core": "github:SemanticAtlas/semantic-atlas-core#core-dist-v0.21.1",
 		"@semanticatlas/engine": "github:SemanticAtlas/semantic-atlas-engine#engine-dist-v0.8.0",
 		"@semanticatlas/web": "github:SemanticAtlas/semantic-atlas-web#web-dist-v0.6.1"
 	},
